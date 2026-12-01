@@ -98,7 +98,7 @@ namespace ARKBreedingStats.BreedingPlanning
             LbMinTotalLevelTopStats = new System.Windows.Forms.Label();
             panelCombinations = new System.Windows.Forms.Panel();
             lbBreedingPlanInfo = new System.Windows.Forms.Label();
-            flowLayoutPanelPairs = new System.Windows.Forms.FlowLayoutPanel();
+            TLPPairs = new System.Windows.Forms.TableLayoutPanel();
             regionColorInfo1 = new RegionColorInfo();
             tableLayoutMain.SuspendLayout();
             tableLayoutPanel5.SuspendLayout();
@@ -562,6 +562,7 @@ namespace ARKBreedingStats.BreedingPlanning
             tableLayoutPanel1.ColumnCount = 2;
             tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 20F));
             tableLayoutPanel1.Controls.Add(flowLayoutPanel1, 0, 0);
             tableLayoutPanel1.Controls.Add(gbBPOffspring, 0, 2);
             tableLayoutPanel1.Controls.Add(panelCombinations, 0, 1);
@@ -891,45 +892,50 @@ namespace ARKBreedingStats.BreedingPlanning
             // 
             // panelCombinations
             // 
+            panelCombinations.AutoScroll = true;
             panelCombinations.AutoSize = true;
             panelCombinations.Controls.Add(lbBreedingPlanInfo);
-            panelCombinations.Controls.Add(flowLayoutPanelPairs);
+            panelCombinations.Controls.Add(TLPPairs);
             panelCombinations.Dock = System.Windows.Forms.DockStyle.Fill;
             panelCombinations.Location = new System.Drawing.Point(4, 214);
             panelCombinations.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             panelCombinations.Name = "panelCombinations";
-            panelCombinations.Size = new System.Drawing.Size(813, 713);
+            panelCombinations.Size = new System.Drawing.Size(866, 713);
             panelCombinations.TabIndex = 3;
             // 
             // lbBreedingPlanInfo
             // 
+            lbBreedingPlanInfo.Dock = System.Windows.Forms.DockStyle.Top;
             lbBreedingPlanInfo.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-            lbBreedingPlanInfo.Location = new System.Drawing.Point(12, 87);
+            lbBreedingPlanInfo.Location = new System.Drawing.Point(0, 0);
             lbBreedingPlanInfo.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             lbBreedingPlanInfo.Name = "lbBreedingPlanInfo";
-            lbBreedingPlanInfo.Size = new System.Drawing.Size(797, 223);
+            lbBreedingPlanInfo.Size = new System.Drawing.Size(866, 223);
             lbBreedingPlanInfo.TabIndex = 0;
             lbBreedingPlanInfo.Text = "Infotext";
             lbBreedingPlanInfo.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             lbBreedingPlanInfo.Visible = false;
             // 
-            // flowLayoutPanelPairs
+            // TLPPairs
             // 
-            flowLayoutPanelPairs.AutoScroll = true;
-            flowLayoutPanelPairs.AutoSize = true;
-            flowLayoutPanelPairs.Dock = System.Windows.Forms.DockStyle.Fill;
-            flowLayoutPanelPairs.Location = new System.Drawing.Point(0, 0);
-            flowLayoutPanelPairs.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            flowLayoutPanelPairs.Name = "flowLayoutPanelPairs";
-            flowLayoutPanelPairs.Size = new System.Drawing.Size(813, 713);
-            flowLayoutPanelPairs.TabIndex = 1;
+            TLPPairs.AutoSize = true;
+            TLPPairs.ColumnCount = 3;
+            TLPPairs.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            TLPPairs.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            TLPPairs.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            TLPPairs.Location = new System.Drawing.Point(0, 0);
+            TLPPairs.Name = "TLPPairs";
+            TLPPairs.RowCount = 1;
+            TLPPairs.RowStyles.Add(new System.Windows.Forms.RowStyle());
+            TLPPairs.Size = new System.Drawing.Size(863, 621);
+            TLPPairs.TabIndex = 0;
             // 
             // regionColorInfo1
             // 
             regionColorInfo1.AutoSize = true;
-            regionColorInfo1.Location = new System.Drawing.Point(824, 214);
+            regionColorInfo1.Location = new System.Drawing.Point(877, 214);
             regionColorInfo1.Name = "regionColorInfo1";
-            regionColorInfo1.Size = new System.Drawing.Size(284, 286);
+            regionColorInfo1.Size = new System.Drawing.Size(262, 493);
             regionColorInfo1.TabIndex = 6;
             // 
             // BreedingPlan
@@ -1018,7 +1024,6 @@ namespace ARKBreedingStats.BreedingPlanning
         private OffspringPossibilities offspringPossibilities1;
         private System.Windows.Forms.Panel panelCombinations;
         private System.Windows.Forms.Label lbBreedingPlanInfo;
-        private System.Windows.Forms.FlowLayoutPanel flowLayoutPanelPairs;
         private System.Windows.Forms.CheckBox cbBPIncludeCryoCreatures;
         private System.Windows.Forms.CheckBox cbBPOnlyOneSuggestionForFemales;
         private System.Windows.Forms.CheckBox cbBPMutationLimitOnlyOnePartner;
@@ -1039,5 +1044,6 @@ namespace ARKBreedingStats.BreedingPlanning
         private System.Windows.Forms.CheckBox CbColorBreedingInvisibleRegions;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel7;
         private RegionColorInfo regionColorInfo1;
+        private System.Windows.Forms.TableLayoutPanel TLPPairs;
     }
 }
