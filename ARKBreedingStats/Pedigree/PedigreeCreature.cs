@@ -23,6 +23,7 @@ namespace ARKBreedingStats.Pedigree
         /// <param name="scale">Should be DeviceDpi/96f</param>
         public static void InitializeScaling(float scale)
         {
+            scale = 1; // scaling probably not needed, done automatically by WinForms? TODO: remove scaling if working
             ControlHeightWoMutations = (int)(45 * scale);
             ControlHeightWMutations = (int)(58 * scale);
             HorizontalStatDistance = (int)(34 * scale);

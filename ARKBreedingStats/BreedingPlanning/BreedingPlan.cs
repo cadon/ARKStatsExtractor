@@ -91,7 +91,16 @@ namespace ARKBreedingStats.BreedingPlanning
         {
             InitializeComponent();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
-            for (int i = 0; i < Stats.StatsCount; i++)
+            TLPPairs.Padding = new Padding(TLPPairs.Padding.Left,
+                TLPPairs.Padding.Top, TLPPairs.Padding.Right + SystemInformation.VerticalScrollBarWidth,
+                TLPPairs.Padding.Bottom);
+            panelCombinations.AutoScroll = false;
+            panelCombinations.HorizontalScroll.Enabled = false;
+            panelCombinations.HorizontalScroll.Visible = false;
+            panelCombinations.HorizontalScroll.Maximum = 0;
+            panelCombinations.AutoScroll = true;
+
+            for (var i = 0; i < Stats.StatsCount; i++)
                 _statWeights[i] = 1;
 
             _breedingMode = BreedingScore.BreedingMode.TopStatsConservative;
@@ -566,7 +575,8 @@ namespace ARKBreedingStats.BreedingPlanning
                         pc.RecalculateBreedingPlan += RecalculateBreedingPlan;
                         pc.BestBreedingPartners += BestBreedingPartners;
                         pc.DisplayInPedigree += DisplayInPedigree;
-                        flowLayoutPanelPairs.Controls.Add(pc);
+                        TLPPairs.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        TLPPairs.Controls.Add(pc, 0, i);
                         _pcs.Add(pc);
                     }
 
@@ -581,7 +591,7 @@ namespace ARKBreedingStats.BreedingPlanning
                     {
                         pb = new PictureBox { Size = new Size(lbBPBreedingScore.Width, PedigreeCreation.PedigreeElementHeight), SizeMode = PictureBoxSizeMode.CenterImage };
                         _pbs.Add(pb);
-                        flowLayoutPanelPairs.Controls.Add(pb);
+                        TLPPairs.Controls.Add(pb, 1, i);
                     }
 
                     if (2 * i + 1 < _pcs.Count)
@@ -600,8 +610,7 @@ namespace ARKBreedingStats.BreedingPlanning
                         pc.RecalculateBreedingPlan += RecalculateBreedingPlan;
                         pc.BestBreedingPartners += BestBreedingPartners;
                         pc.DisplayInPedigree += DisplayInPedigree;
-                        flowLayoutPanelPairs.Controls.Add(pc);
-                        flowLayoutPanelPairs.SetFlowBreak(pc, true);
+                        TLPPairs.Controls.Add(pc, 2, i);
                         _pcs.Add(pc);
                     }
 
