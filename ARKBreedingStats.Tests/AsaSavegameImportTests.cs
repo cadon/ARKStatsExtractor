@@ -28,10 +28,13 @@ namespace ARKBreedingStats.Tests
             manifest.Initialize();
             Values.V.SetModsManifest(manifest);
             Values.V.LoadValues(false, out _, out _);
+            // the ASA library loads the ASA values on top of the base values
+            if (!Values.V.LoadModValues(new[] { "ASA-values.json" }, false, out _, out var asaValuesMessage))
+                Console.WriteLine($"Could not load ASA values: {asaValuesMessage}");
 
             Properties.Settings.Default.IgnoreUnknownBlueprintsOnSaveImport = true;
-            Properties.Settings.Default.ImportTribeNameFilter = "";
-            Properties.Settings.Default.SaveFileImportUnclaimedBabies = false;
+            Properties.Settings.Default.ImportTribeNameFilter = Environment.GetEnvironmentVariable("ASB_TEST_TRIBE_FILTER") ?? "";
+            Properties.Settings.Default.SaveFileImportUnclaimedBabies = Environment.GetEnvironmentVariable("ASB_TEST_IMPORT_BABIES") == "1";
             Properties.Settings.Default.SaveImportCryo = true;
 
             var collection = new CreatureCollection();
@@ -40,9 +43,7 @@ namespace ARKBreedingStats.Tests
 
             var imported = collection.creatures.Where(c => c.Species != null).ToList();
             Console.WriteLine($"Imported {imported.Count} creatures ({collection.creatures.Count - imported.Count} unknown species skipped)");
-            foreach (var group in imported.GroupBy(c => c.Species.name).OrderByDescending(g => g.Count()).Take(10))
-                Console.WriteLine($"  {group.Key}: {group.Count()}");
-            foreach (var c in imported.Take(5))
+            foreach (var c in imported.OrderBy(c => c.Species.name))
                 Console.WriteLine($"  {c.Species.name} '{c.name}' lvl {c.Level}, tribe '{c.tribe}', owner '{c.owner}', status {c.Status}, parents '{c.motherName}'/'{c.fatherName}'");
 
             Assert.IsTrue(imported.Count > 0, "Expected at least one recognized creature in the savegame.");

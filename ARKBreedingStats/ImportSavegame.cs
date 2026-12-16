@@ -70,6 +70,39 @@ namespace ARKBreedingStats
             return false;
         }
 
+        private const int TribeTeamMin = 1_000_000_000;
+        private const int BreedingTeamId = 2_000_000_000;
+
+        private static int GetTeamId(SavegameCreature creature, string propertyName)
+            => creature.Record.Properties.Get<int>(propertyName);
+
+        private static bool IsInTribeFilter(SavegameCreature creature, string[] filters, HashSet<int> matchingTeamIds, HashSet<string> matchingPlayerNames)
+        {
+            var properties = creature.Record.Properties;
+            var targetingTeam = properties.Get<int>("TargetingTeam");
+
+            // regular tames store their tribe name directly
+            if (!creature.IsInCryo && !string.IsNullOrWhiteSpace(creature.TribeName) && filters.Any(f => creature.TribeName.Contains(f)))
+                return true;
+
+            // covers cryo'd creatures and special tames without a TribeName (e.g. Armadoggo), they share the tribe team id
+            if (matchingTeamIds.Contains(targetingTeam))
+                return true;
+
+            // unclaimed babies of the tribe
+            if (targetingTeam == BreedingTeamId)
+            {
+                var tamingTeamId = properties.Get<int>("TamingTeamID");
+                if (tamingTeamId != 0)
+                    return matchingTeamIds.Contains(tamingTeamId);
+
+                // some unclaimed babies do not have a TamingTeamID, fall back to the tamer belonging to a matching tribe
+                return !string.IsNullOrWhiteSpace(creature.TamerString) && matchingPlayerNames.Contains(creature.TamerString);
+            }
+
+            return false;
+        }
+
         private static async Task<Creature[]> ImportCollectionFromAsaSavegame(CreatureCollection creatureCollection, string filename, string serverName)
         {
             var ignoreClasses = Values.V.IgnoreSpeciesClassesOnImport;
@@ -79,7 +112,42 @@ namespace ARKBreedingStats
             var save = await Task.Run(() => AsaSaveGame.ReadFrom(filename, logger: NullLogger.Instance));
             var gameTime = (float)save.GameTime.TotalSeconds;
 
-            var tamedCreatureObjects = save.TamedCreatures.Values.Where(o => (importUnclaimedBabies || !o.Record.IsUnclaimedBaby()) && !ignoreClasses.Contains(o.ClassName.Split('.').Last()));
+            // Active tribe tames store their tribe name in TribeName. Cryo'd creatures only store the name of their owning player
+            // in TribeName, but all creatures of a tribe share the same TargetingTeam (tribe id). Build a map of those ids to
+            // tribe names, and a map of player names to their tribe name (for unclaimed babies without a TamingTeamID).
+            var teamIdToTribeName = new Dictionary<int, string>();
+            var playerNameToTribeName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            void AddPlayerTribe(string playerName, string tribeName)
+            {
+                if (!string.IsNullOrWhiteSpace(playerName) && !string.IsNullOrWhiteSpace(tribeName) && !playerNameToTribeName.ContainsKey(playerName))
+                    playerNameToTribeName[playerName] = tribeName;
+            }
+
+            foreach (var player in save.Players.Values)
+            {
+                AddPlayerTribe(player.PlayerName, player.TribeName);
+                AddPlayerTribe(player.CharacterName, player.TribeName);
+            }
+
+            foreach (var tame in save.TamedCreatures.Values)
+            {
+                if (string.IsNullOrWhiteSpace(tame.TribeName)) continue;
+                var teamId = GetTeamId(tame, "TargetingTeam");
+                if (teamId < TribeTeamMin || teamId >= BreedingTeamId) continue;
+                if (!teamIdToTribeName.ContainsKey(teamId))
+                    teamIdToTribeName[teamId] = tame.TribeName;
+                AddPlayerTribe(tame.Record.Properties.Get<string>("OwningPlayerName"), tame.TribeName);
+            }
+
+            // cryo'd creatures store the player name of their owner, use it to learn player names of known tribes
+            foreach (var cryoCreature in save.CryopoddedCreatures.Values)
+            {
+                if (string.IsNullOrWhiteSpace(cryoCreature.TribeName)) continue;
+                if (teamIdToTribeName.TryGetValue(GetTeamId(cryoCreature, "TargetingTeam"), out var tribeName))
+                    AddPlayerTribe(cryoCreature.TribeName, tribeName);
+            }
+
+            IEnumerable<SavegameCreature> tamedCreatureObjects = save.TamedCreatures.Values.Where(o => (importUnclaimedBabies || !o.Record.IsUnclaimedBaby()) && !ignoreClasses.Contains(o.ClassName.Split('.').Last()));
             if (saveImportCryo)
             {
                 tamedCreatureObjects = tamedCreatureObjects.Concat(save.CryopoddedCreatures.Values.Where(o => !ignoreClasses.Contains(o.ClassName.Split('.').Last())));
@@ -94,17 +162,15 @@ namespace ARKBreedingStats
 
                 if (filters.Any())
                 {
-                    tamedCreatureObjects = tamedCreatureObjects.Where(o =>
-                    {
-                        string tribeName = o.TribeName ?? string.Empty;
-                        return filters.Any(filter => tribeName.Contains(filter));
-                    });
+                    var matchingTeamIds = new HashSet<int>(teamIdToTribeName.Where(kv => filters.Any(f => kv.Value.Contains(f))).Select(kv => kv.Key));
+                    var matchingPlayerNames = new HashSet<string>(playerNameToTribeName.Where(kv => filters.Any(f => kv.Value.Contains(f))).Select(kv => kv.Key), StringComparer.OrdinalIgnoreCase);
+                    tamedCreatureObjects = tamedCreatureObjects.Where(o => IsInTribeFilter(o, filters, matchingTeamIds, matchingPlayerNames));
                 }
             }
 
             ImportSavegame importSavegame = new ImportSavegame(gameTime);
             int? wildLevelStep = creatureCollection.getWildLevelStep();
-            return tamedCreatureObjects.Select(o => importSavegame.ConvertCreature(o, wildLevelStep)).Where(c => c != null).ToArray();
+            return tamedCreatureObjects.Select(o => importSavegame.ConvertCreature(o, wildLevelStep, teamIdToTribeName, playerNameToTribeName)).Where(c => c != null).ToArray();
         }
 
         private static async Task<Creature[]> ImportCollectionFromAseSavegame(CreatureCollection creatureCollection, string filename, string serverName)
@@ -326,7 +392,8 @@ namespace ARKBreedingStats
             return creature;
         }
 
-        private Creature ConvertCreature(SavegameCreature creatureObject, int? levelStep)
+        private Creature ConvertCreature(SavegameCreature creatureObject, int? levelStep,
+            IReadOnlyDictionary<int, string> teamIdToTribeName, IReadOnlyDictionary<string, string> playerNameToTribeName)
         {
             if (!Values.V.TryGetSpeciesByBlueprint(creatureObject.ClassName, out Species species))
             {
@@ -335,8 +402,33 @@ namespace ARKBreedingStats
                 return new Creature { name = creatureObject.ClassName };
             }
 
+            var properties = creatureObject.Record.Properties;
             string imprinterName = creatureObject.ImprinterName;
-            string owner = string.IsNullOrWhiteSpace(imprinterName) ? creatureObject.TamerString : imprinterName;
+
+            // Active tames store their tribe name in TribeName. Cryo'd creatures only store the name of their owning player there,
+            // so resolve the tribe via the team id of the creature.
+            var targetingTeam = properties.Get<int>("TargetingTeam");
+            string tribeName;
+            if (!creatureObject.IsInCryo && !string.IsNullOrWhiteSpace(creatureObject.TribeName))
+                tribeName = creatureObject.TribeName;
+            else if (teamIdToTribeName.TryGetValue(targetingTeam, out var mappedTribeName))
+                tribeName = mappedTribeName;
+            else if (teamIdToTribeName.TryGetValue(properties.Get<int>("TamingTeamID"), out mappedTribeName))
+                tribeName = mappedTribeName;
+            else if (!string.IsNullOrWhiteSpace(creatureObject.TamerString) && playerNameToTribeName.TryGetValue(creatureObject.TamerString, out var tamerTribeName))
+                tribeName = tamerTribeName; // e.g. unclaimed babies without a TamingTeamID
+            else
+                tribeName = creatureObject.IsInCryo ? null : creatureObject.TribeName;
+
+            // prefer the current owning player of the save. Cryo'd creatures only store their owner's name in TribeName.
+            string owner = new[]
+                {
+                    properties.Get<string>("OwningPlayerName"),
+                    imprinterName,
+                    creatureObject.TamerString,
+                    creatureObject.IsInCryo ? creatureObject.TribeName : null
+                }
+                .FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
 
             int[] wildLevels = Enumerable.Repeat(-1, Stats.StatsCount).ToArray(); // -1 is unknown
             int[] tamedLevels = new int[Stats.StatsCount];
@@ -363,7 +455,7 @@ namespace ARKBreedingStats
             long arkId = creatureObject.DinoId ?? Utils.ConvertCreatureGuidToArkId(creatureObject.Id);
             Guid creatureGuid = Utils.ConvertArkIdToGuid(arkId);
             Creature creature = new Creature(species,
-                    creatureObject.TamedName, owner, creatureObject.TribeName,
+                    creatureObject.TamedName, owner, tribeName,
                     creatureObject.IsFemale ? Sex.Female : Sex.Male,
                     wildLevels, tamedLevels, mutatedLevels, te,
                     !string.IsNullOrWhiteSpace(creatureObject.ImprinterName),
