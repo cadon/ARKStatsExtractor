@@ -1,0 +1,57 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using ARKBreedingStats.Library;
+using ARKBreedingStats.mods;
+using ARKBreedingStats.values;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ARKBreedingStats.Tests
+{
+    [TestClass]
+    public class AsaSavegameImportTests
+    {
+        /// <summary>
+        /// Integration test which imports a real ASA savegame.
+        /// Set the environment variable ASB_TEST_ASA_SAVE to the path of an ASA .ark savegame to run it.
+        /// </summary>
+        [TestMethod]
+        public async Task ImportAsaSavegame_ImportsCreaturesAndIsIdempotent()
+        {
+            var savePath = Environment.GetEnvironmentVariable("ASB_TEST_ASA_SAVE");
+            if (string.IsNullOrEmpty(savePath) || !File.Exists(savePath))
+                Assert.Inconclusive("Set ASB_TEST_ASA_SAVE to an ASA .ark save file to run this test.");
+
+            var manifest = await ModsManifest.TryLoadModManifestFile(false);
+            foreach (var m in manifest.ModsByFiles) m.Value.OnlineAvailable = true;
+            manifest.Initialize();
+            Values.V.SetModsManifest(manifest);
+            Values.V.LoadValues(false, out _, out _);
+
+            Properties.Settings.Default.IgnoreUnknownBlueprintsOnSaveImport = true;
+            Properties.Settings.Default.ImportTribeNameFilter = "";
+            Properties.Settings.Default.SaveFileImportUnclaimedBabies = false;
+            Properties.Settings.Default.SaveImportCryo = true;
+
+            var collection = new CreatureCollection();
+            await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver");
+
+            var imported = collection.creatures.Where(c => c.Species != null).ToList();
+            Console.WriteLine($"Imported {imported.Count} creatures ({collection.creatures.Count - imported.Count} unknown species skipped)");
+            foreach (var group in imported.GroupBy(c => c.Species.name).OrderByDescending(g => g.Count()).Take(10))
+                Console.WriteLine($"  {group.Key}: {group.Count()}");
+            foreach (var c in imported.Take(5))
+                Console.WriteLine($"  {c.Species.name} '{c.name}' lvl {c.Level}, tribe '{c.tribe}', owner '{c.owner}', status {c.Status}, parents '{c.motherName}'/'{c.fatherName}'");
+
+            Assert.IsTrue(imported.Count > 0, "Expected at least one recognized creature in the savegame.");
+            Assert.AreEqual(collection.creatures.Count, collection.creatures.Select(c => c.guid).Distinct().Count(),
+                "The library must not contain creatures with duplicate guids.");
+
+            // importing the same savegame again must not add or duplicate creatures
+            var countBefore = collection.creatures.Count;
+            await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver");
+            Assert.AreEqual(countBefore, collection.creatures.Count, "Importing the same savegame twice should not duplicate creatures.");
+        }
+    }
+}
