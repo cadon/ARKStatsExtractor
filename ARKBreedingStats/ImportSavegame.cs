@@ -32,7 +32,12 @@ namespace ARKBreedingStats
             _gameTime = gameTime;
         }
 
-        public static async Task ImportCollectionFromSavegame(CreatureCollection creatureCollection, string filename, string serverName)
+        /// <summary>
+        /// Imports the creatures of the given savegame file (ASE or ASA are detected automatically).
+        /// </summary>
+        /// <param name="silent">If true, no message boxes are shown, e.g. for automatic imports. Unknown species are skipped in that case.</param>
+        /// <returns>True if the collection was changed (creatures added or updated).</returns>
+        public static async Task<bool> ImportCollectionFromSavegame(CreatureCollection creatureCollection, string filename, string serverName, bool silent = false)
         {
             byte[] first16Bytes = new byte[16];
             using (FileStream fs = new FileStream(filename, FileMode.Open, FileAccess.Read))
@@ -49,6 +54,7 @@ namespace ARKBreedingStats
             var unknownSpeciesCreatures = creatures.Where(c => c.Species == null).ToArray();
 
             if (!unknownSpeciesCreatures.Any()
+                || silent
                 || Properties.Settings.Default.IgnoreUnknownBlueprintsOnSaveImport
                 || MessageBox.Show("The species of " + unknownSpeciesCreatures.Length + " creature" + (unknownSpeciesCreatures.Length != 1 ? "s" : "") + " is not recognized, probably because they are from a mod that is not loaded.\n"
                                   + "The unrecognized species-classes are as follows, all the according creatures cannot be imported:\n\n" + string.Join("\n", unknownSpeciesCreatures.Select(c => c.name).Distinct().ToArray())
@@ -58,8 +64,10 @@ namespace ARKBreedingStats
                                  ) == DialogResult.Yes
                )
             {
-                ImportCollection(creatureCollection, creatures.Where(c => c.Species != null).ToList(), serverName);
+                return ImportCollection(creatureCollection, creatures.Where(c => c.Species != null).ToList(), serverName);
             }
+
+            return false;
         }
 
         private static async Task<Creature[]> ImportCollectionFromAsaSavegame(CreatureCollection creatureCollection, string filename, string serverName)
@@ -171,11 +179,12 @@ namespace ARKBreedingStats
             return (new GameObjectContainer(combinedObjects), arkSavegame.GameTime);
         }
 
-        private static void ImportCollection(CreatureCollection creatureCollection, List<Creature> newCreatures, string serverName)
+        private static bool ImportCollection(CreatureCollection creatureCollection, List<Creature> newCreatures, string serverName)
         {
             // some savegames can contain duplicate entries for the same creature (same Ark-ID), the library requires unique guids
             newCreatures = newCreatures.GroupBy(c => c.guid).Select(g => g.First()).ToList();
 
+            bool changed = false;
             if (creatureCollection.changeCreatureStatusOnSavegameImport)
             {
                 // mark creatures that are no longer present as unavailable
@@ -183,7 +192,10 @@ namespace ARKBreedingStats
                         (c.Status == CreatureStatus.Available || c.Status == CreatureStatus.Cryopod) && c.server == serverName
                         ).Except(newCreatures);
                 foreach (var c in removedCreatures)
+                {
                     c.Status = CreatureStatus.Unavailable;
+                    changed = true;
+                }
             }
 
             newCreatures.ForEach(creature =>
@@ -191,7 +203,7 @@ namespace ARKBreedingStats
                 creature.server = serverName;
             });
 
-            creatureCollection.MergeCreatureList(newCreatures, true);
+            return creatureCollection.MergeCreatureList(newCreatures, true) || changed;
         }
 
         private Creature ConvertGameObject(GameObject creatureObject, int? levelStep)

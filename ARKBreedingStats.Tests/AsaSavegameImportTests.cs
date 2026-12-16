@@ -35,7 +35,8 @@ namespace ARKBreedingStats.Tests
             Properties.Settings.Default.SaveImportCryo = true;
 
             var collection = new CreatureCollection();
-            await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver");
+            var changed = await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver");
+            Assert.IsTrue(changed, "The first import of the savegame should add creatures.");
 
             var imported = collection.creatures.Where(c => c.Species != null).ToList();
             Console.WriteLine($"Imported {imported.Count} creatures ({collection.creatures.Count - imported.Count} unknown species skipped)");
@@ -48,9 +49,10 @@ namespace ARKBreedingStats.Tests
             Assert.AreEqual(collection.creatures.Count, collection.creatures.Select(c => c.guid).Distinct().Count(),
                 "The library must not contain creatures with duplicate guids.");
 
-            // importing the same savegame again must not add or duplicate creatures
+            // importing the same savegame again silently must not add, duplicate or update creatures
             var countBefore = collection.creatures.Count;
-            await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver");
+            var changedOnSecondImport = await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver", silent: true);
+            Assert.IsFalse(changedOnSecondImport, "Importing the unchanged savegame again should not change the collection.");
             Assert.AreEqual(countBefore, collection.creatures.Count, "Importing the same savegame twice should not duplicate creatures.");
         }
     }

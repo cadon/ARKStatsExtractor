@@ -59,17 +59,18 @@ namespace ARKBreedingStats
         /// Imports the creatures from the given saveGame. ftp is possible.
         /// </summary>
         /// <returns>null on success, else an error message to show, or an empty string if the error was already displayed.</returns>
-        private async Task<string> RunSavegameImport(ATImportFileLocation atImportFileLocation)
+        private async Task<string> RunSavegameImport(ATImportFileLocation atImportFileLocation, bool silent = false)
         {
             return await RunSavegameImport(atImportFileLocation.FileLocation, atImportFileLocation.ConvenientName,
-                 atImportFileLocation.ServerName);
+                 atImportFileLocation.ServerName, silent);
         }
 
         /// <summary>
         /// Imports the creatures from the given saveGame. ftp is possible.
         /// </summary>
+        /// <param name="silent">If true, no message boxes are shown and the library tab is not opened, used for automatic imports.</param>
         /// <returns>null on success, else an error message to show, or an empty string if the error was already displayed.</returns>
-        private async Task<string> RunSavegameImport(string fileLocation, string convenientName = null, string serverName = null)
+        private async Task<string> RunSavegameImport(string fileLocation, string convenientName = null, string serverName = null, bool silent = false)
         {
             TsbQuickSaveGameImport.Enabled = false;
             TsbQuickSaveGameImport.BackColor = UiColors.Current.Caution;
@@ -132,21 +133,24 @@ namespace ARKBreedingStats
                     }
                     catch (Exception ex)
                     {
+                        if (silent)
+                            return $"Error while copying the save game file to the working directory\n{workingCopyFolderPath}\n{ex.Message}";
                         MessageBoxes.ExceptionMessageBox(ex, $"Error while copying the save game file to the working directory\n{workingCopyFolderPath}\nIt's recommended to leave the setting for the working folder empty.");
                         return string.Empty;
                     }
                 }
 
                 var fileSize = new FileInfo(workingCopyFilePath).Length;
-                if (fileSize > int.MaxValue
+                if (!silent && fileSize > int.MaxValue
                      && MessageBox.Show($"The file is very large (~{Math.Round(fileSize / 1e9, 1)} GB), importing can take some minutes. Continue?", "Importing large file", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 {
                     return "Import aborted by user because of large file size";
                 }
 
-                await ImportSavegame.ImportCollectionFromSavegame(_creatureCollection, workingCopyFilePath, serverName);
+                var changed = await ImportSavegame.ImportCollectionFromSavegame(_creatureCollection, workingCopyFilePath, serverName, silent);
 
-                UpdateCreatureParentLinkingSort(goToLibraryTab: true);
+                if (changed || !silent)
+                    UpdateCreatureParentLinkingSort(goToLibraryTab: !silent);
 
                 // if unknown mods are used in the savegame-file and the user wants to load the missing mod-files, do it
                 if (_creatureCollection.ModValueReloadNeeded
@@ -155,6 +159,8 @@ namespace ARKBreedingStats
             }
             catch (Exception ex)
             {
+                if (silent)
+                    return ExceptionMessages.WithInner(ex);
                 MessageBoxes.ExceptionMessageBox(ex, $"An error occurred while importing the file {fileLocation}.", "Save file import error");
                 return string.Empty;
             }
@@ -438,5 +444,54 @@ namespace ARKBreedingStats
                 _ignoreNextMessageLabel = true;
             //MessageBoxes.ShowMessageBox(string.Join("\n\n--------\n\n", results), "Save game import done", MessageBoxIcon.Information);
         }
+
+        #region automatic savegame import
+
+        private const int SavegameAutoImportIntervalMs = 15000;
+        private System.Windows.Forms.Timer _savegameAutoImportTimer;
+        private readonly SavegameAutoImportTracker _savegameAutoImportTracker = new SavegameAutoImportTracker(TimeSpan.FromSeconds(3));
+        private bool _savegameAutoImportRunning;
+
+        /// <summary>
+        /// Starts the timer which checks configured savegame locations for changes and imports them automatically.
+        /// </summary>
+        private void InitializeSavegameAutoImport()
+        {
+            if (_savegameAutoImportTimer != null) return;
+            _savegameAutoImportTimer = new System.Windows.Forms.Timer { Interval = SavegameAutoImportIntervalMs };
+            _savegameAutoImportTimer.Tick += SavegameAutoImportTimer_Tick;
+            _savegameAutoImportTimer.Start();
+        }
+
+        private async void SavegameAutoImportTimer_Tick(object sender, EventArgs e)
+        {
+            if (_savegameAutoImportRunning || _creatureCollection == null) return;
+
+            var locationsToImport = _savegameAutoImportTracker.GetLocationsToImport(
+                (Properties.Settings.Default.arkSavegamePaths ?? Array.Empty<string>()).Select(ATImportFileLocation.CreateFromString),
+                DateTime.UtcNow);
+            if (!locationsToImport.Any()) return;
+
+            _savegameAutoImportRunning = true;
+            try
+            {
+                foreach (var location in locationsToImport)
+                {
+                    var error = await RunSavegameImport(location, true);
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        // no message boxes in the automatic import, show errors in the status bar
+                        ToolStripStatusLabelImport.Text = $"Auto-import of {location.ConvenientName} failed: {error}";
+                        ToolStripStatusLabelImport.Visible = true;
+                    }
+                }
+            }
+            finally
+            {
+                _savegameAutoImportRunning = false;
+            }
+        }
+
+        #endregion
     }
 }
