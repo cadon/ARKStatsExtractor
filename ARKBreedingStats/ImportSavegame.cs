@@ -112,6 +112,19 @@ namespace ARKBreedingStats
             var save = await Task.Run(() => AsaSaveGame.ReadFrom(filename, logger: NullLogger.Instance));
             var gameTime = (float)save.GameTime.TotalSeconds;
 
+            // Items in death caches can contain a compressed snapshot of the dead creature (e.g. Death Essence items or
+            // special death cryopods). AsaSavegameToolkit parses those like cryopodded creatures, but they are dead.
+            var deathCacheCreatureIds = new HashSet<Guid>();
+            foreach (var deathCache in save.DeathItemCaches.Values)
+            {
+                if (deathCache.Inventory == null) continue;
+                foreach (var item in deathCache.Inventory.Items.Values)
+                {
+                    if (save.CryopoddedCreatures.TryGetValue(item.Id, out var deathCacheCreature))
+                        deathCacheCreatureIds.Add(deathCacheCreature.Id);
+                }
+            }
+
             // Active tribe tames store their tribe name in TribeName. Cryo'd creatures only store the name of their owning player
             // in TribeName, but all creatures of a tribe share the same TargetingTeam (tribe id). Build a map of those ids to
             // tribe names, and a map of player names to their tribe name (for unclaimed babies without a TamingTeamID).
@@ -170,7 +183,7 @@ namespace ARKBreedingStats
 
             ImportSavegame importSavegame = new ImportSavegame(gameTime);
             int? wildLevelStep = creatureCollection.getWildLevelStep();
-            return tamedCreatureObjects.Select(o => importSavegame.ConvertCreature(o, wildLevelStep, teamIdToTribeName, playerNameToTribeName)).Where(c => c != null).ToArray();
+            return tamedCreatureObjects.Select(o => importSavegame.ConvertCreature(o, wildLevelStep, teamIdToTribeName, playerNameToTribeName, deathCacheCreatureIds)).Where(c => c != null).ToArray();
         }
 
         private static async Task<Creature[]> ImportCollectionFromAseSavegame(CreatureCollection creatureCollection, string filename, string serverName)
@@ -393,7 +406,8 @@ namespace ARKBreedingStats
         }
 
         private Creature ConvertCreature(SavegameCreature creatureObject, int? levelStep,
-            IReadOnlyDictionary<int, string> teamIdToTribeName, IReadOnlyDictionary<string, string> playerNameToTribeName)
+            IReadOnlyDictionary<int, string> teamIdToTribeName, IReadOnlyDictionary<string, string> playerNameToTribeName,
+            ISet<Guid> deathCacheCreatureIds)
         {
             if (!Values.V.TryGetSpeciesByBlueprint(creatureObject.ClassName, out Species species))
             {
@@ -516,13 +530,12 @@ namespace ARKBreedingStats
                 creature.colors[i] = creatureObject.ColorRegions[i] ?? 0;
             }
 
-            bool isDead = creatureObject.Record.Properties.Get<bool>("bIsDead");
+            bool isDead = properties.Get<bool>("bIsDead") || deathCacheCreatureIds.Contains(creatureObject.Id);
             if (isDead)
             {
                 creature.Status = CreatureStatus.Dead; // dead is always dead
             }
-
-            if (creatureObject.IsInCryo)
+            else if (creatureObject.IsInCryo)
                 creature.Status = CreatureStatus.Cryopod;
 
             creature.RecalculateCreatureValues(levelStep);
