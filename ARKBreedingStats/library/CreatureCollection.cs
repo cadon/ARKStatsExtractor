@@ -289,8 +289,14 @@ namespace ARKBreedingStats.Library
                     creatureExisting.ArkIdInGame = Utils.ConvertImportedArkIdToIngameVisualization(creatureNew.ArkId);
                 }
 
+                if (!(creatureExisting.colors ?? Array.Empty<byte>()).SequenceEqual(creatureNew.colors ?? Array.Empty<byte>()))
+                    creaturesWereAddedOrUpdated = true;
                 creatureExisting.colors = creatureNew.colors;
+                if (creatureExisting.Status != creatureNew.Status)
+                    creaturesWereAddedOrUpdated = true;
                 creatureExisting.Status = creatureNew.Status;
+                if (creatureExisting.sex != creatureNew.sex)
+                    creaturesWereAddedOrUpdated = true;
                 creatureExisting.sex = creatureNew.sex;
                 creatureExisting.cooldownUntil = creatureNew.cooldownUntil;
                 if (!creatureExisting.domesticatedAt.HasValue || creatureExisting.domesticatedAt.Value.Year < 2000
@@ -299,6 +305,8 @@ namespace ARKBreedingStats.Library
                 creatureExisting.generation = creatureNew.generation;
                 creatureExisting.growingUntil = creatureNew.growingUntil;
                 creatureExisting.imprintingBonus = creatureNew.imprintingBonus;
+                if (creatureExisting.isBred != creatureNew.isBred)
+                    creaturesWereAddedOrUpdated = true;
                 creatureExisting.isBred = creatureNew.isBred;
                 if (!string.IsNullOrEmpty(creatureNew.note))
                     creatureExisting.note = creatureNew.note;
@@ -378,6 +386,8 @@ namespace ARKBreedingStats.Library
                         creatureExisting.mutationsPaternal = creatureNew.mutationsPaternal;
                     }
                 }
+                if (creatureExisting.flags != creatureNew.flags)
+                    creaturesWereAddedOrUpdated = true;
                 creatureExisting.flags = creatureNew.flags;
 
                 if (recalculate)

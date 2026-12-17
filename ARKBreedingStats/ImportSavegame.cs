@@ -16,6 +16,7 @@ using System.Windows.Forms;
 using Creature = ARKBreedingStats.Library.Creature;
 using SavegameCreature = AsaSavegameToolkit.Porcelain.Creature;
 using GameObjectExtensions = SavegameToolkitAdditions.GameObjectExtensions;
+using AsaSavegameToolkit.Plumbing.Readers;
 using AsaSavegameToolkit.Plumbing.Records;
 using AsaSavegameToolkit.Plumbing.Utilities;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -109,20 +110,49 @@ namespace ARKBreedingStats
             var importUnclaimedBabies = Properties.Settings.Default.SaveFileImportUnclaimedBabies;
             var saveImportCryo = Properties.Settings.Default.SaveImportCryo;
 
-            var save = await Task.Run(() => AsaSaveGame.ReadFrom(filename, logger: NullLogger.Instance));
+            var (save, cryoItemClassNames) = await Task.Run(() =>
+            {
+                var saveGame = AsaSaveGame.ReadFrom(filename, logger: NullLogger.Instance);
+                var itemClassNames = new Dictionary<Guid, string>();
+                if (saveGame.CryopoddedCreatures.Count > 0)
+                {
+                    // The source item class is needed to distinguish real cryopods/cocoons from death snapshots.
+                    using var saveReader = new AsaSaveReader(filename);
+                    var records = saveReader.ReadGameRecords();
+                    foreach (var cryoKey in saveGame.CryopoddedCreatures.Keys)
+                    {
+                        if (records.TryGetValue(cryoKey, out var itemRecord))
+                            itemClassNames[cryoKey] = itemRecord.ClassName.FullName;
+                    }
+                }
+                return (saveGame, itemClassNames);
+            });
             var gameTime = (float)save.GameTime.TotalSeconds;
 
-            // Items in death caches can contain a compressed snapshot of the dead creature (e.g. Death Essence items or
-            // special death cryopods). AsaSavegameToolkit parses those like cryopodded creatures, but they are dead.
-            var deathCacheCreatureIds = new HashSet<Guid>();
+            // Items inside death caches can contain a compressed snapshot of the dead creature. AsaSavegameToolkit parses
+            // those like cryopodded creatures (e.g. PrimalItem_DeathEssence_BP_C from the Frontier pack), but the creature
+            // is dead. Real cryopods and cocoons (e.g. PrimalItem_EmptyCryopod_Axolotl from the Tides of Fortune pack)
+            // keep the Cryopod status.
+            var deathCacheCryoKeys = new HashSet<Guid>();
             foreach (var deathCache in save.DeathItemCaches.Values)
             {
                 if (deathCache.Inventory == null) continue;
                 foreach (var item in deathCache.Inventory.Items.Values)
                 {
-                    if (save.CryopoddedCreatures.TryGetValue(item.Id, out var deathCacheCreature))
-                        deathCacheCreatureIds.Add(deathCacheCreature.Id);
+                    if (save.CryopoddedCreatures.ContainsKey(item.Id))
+                        deathCacheCryoKeys.Add(item.Id);
                 }
+            }
+
+            var deathCacheCreatureIds = new HashSet<Guid>();
+            foreach (var cryo in save.CryopoddedCreatures)
+            {
+                cryoItemClassNames.TryGetValue(cryo.Key, out var itemClassName);
+                var isDeathEssence = itemClassName?.IndexOf("DeathEssence", StringComparison.OrdinalIgnoreCase) >= 0;
+                var isInDeathCache = deathCacheCryoKeys.Contains(cryo.Key);
+                var isPodOrCocoon = itemClassName?.IndexOf("Cryopod", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isDeathEssence || (isInDeathCache && !isPodOrCocoon))
+                    deathCacheCreatureIds.Add(cryo.Value.Id);
             }
 
             // Active tribe tames store their tribe name in TribeName. Cryo'd creatures only store the name of their owning player
@@ -531,12 +561,10 @@ namespace ARKBreedingStats
             }
 
             bool isDead = properties.Get<bool>("bIsDead") || deathCacheCreatureIds.Contains(creatureObject.Id);
-            if (isDead)
-            {
-                creature.Status = CreatureStatus.Dead; // dead is always dead
-            }
-            else if (creatureObject.IsInCryo)
-                creature.Status = CreatureStatus.Cryopod;
+            // set all statuses via the property, it also updates the status flags
+            creature.Status = isDead ? CreatureStatus.Dead
+                : creatureObject.IsInCryo ? CreatureStatus.Cryopod
+                : CreatureStatus.Available;
 
             creature.RecalculateCreatureValues(levelStep);
 
