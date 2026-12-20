@@ -26,9 +26,17 @@ namespace ARKBreedingStats
 
     public class ImportSavegame
     {
-        private readonly float _gameTime;
+        private readonly double _gameTime;
 
-        private ImportSavegame(float gameTime)
+        // AsaSaveGame.GameTime is shifted by this offset (time since the ASA launch), while the creature
+        // properties like NextAllowedMatingTime use the raw save game time.
+        private const double AsaGameTimeOffset = 100_000_000;
+
+        // Cooldowns beyond this are not plausible for a mating cooldown and indicate a stale or otherwise
+        // incompatible save value (e.g. cryopodded creatures can store a value from a different time base).
+        private const double MaxPlausibleCooldownSeconds = 30 * 24 * 60 * 60;
+
+        private ImportSavegame(double gameTime)
         {
             _gameTime = gameTime;
         }
@@ -127,7 +135,7 @@ namespace ARKBreedingStats
                 }
                 return (saveGame, itemClassNames);
             });
-            var gameTime = (float)save.GameTime.TotalSeconds;
+            var gameTime = save.GameTime.TotalSeconds + AsaGameTimeOffset;
 
             // Items inside death caches can contain a compressed snapshot of the dead creature. AsaSavegameToolkit parses
             // those like cryopodded creatures (e.g. PrimalItem_DeathEssence_BP_C from the Frontier pack), but the creature
@@ -315,6 +323,18 @@ namespace ARKBreedingStats
             return creatureCollection.MergeCreatureList(newCreatures, true) || changed;
         }
 
+        /// <summary>
+        /// Converts a NextAllowedMatingTime (raw game time in seconds) to the local time when the cooldown ends.
+        /// Returns null if there is no active cooldown or the value is not plausible.
+        /// </summary>
+        private DateTime? GetCooldownUntil(double nextMatingPossible)
+        {
+            double remainingSeconds = nextMatingPossible - _gameTime;
+            if (remainingSeconds <= 0 || remainingSeconds > MaxPlausibleCooldownSeconds)
+                return null;
+            return DateTime.Now.Add(TimeSpan.FromSeconds(remainingSeconds));
+        }
+
         private Creature ConvertGameObject(GameObject creatureObject, int? levelStep)
         {
             if (!Values.V.TryGetSpeciesByClassName(creatureObject.ClassString, out Species species))
@@ -375,6 +395,8 @@ namespace ARKBreedingStats
                       | (creatureObject.GetPropertyValue<bool>("MutagenApplied") ? CreatureFlags.MutagenApplied : CreatureFlags.None)
             };
 
+            bool isDead = creatureObject.GetPropertyValue<bool>("bIsDead");
+
             // If it's a baby and still growing, work out growingUntil
             float babyAge = creatureObject.GetPropertyValue<float>("BabyAge", defaultValue: 1);
             if (babyAge < 1)
@@ -384,13 +406,9 @@ namespace ARKBreedingStats
                 if (bornSecondsAgo < maturationDuration - 120) // there seems to be a slight offset of one of these saved values, so don't display a creature as being in cooldown if it is about to leave it in the next 2 minutes
                     creature.growingUntil = DateTime.Now.Add(TimeSpan.FromSeconds(maturationDuration - bornSecondsAgo));
             }
-            else
+            else if (!creatureObject.IsInCryo && !isDead)
             {
-                double nextMatingPossible = creatureObject.GetPropertyValue<double>("NextAllowedMatingTime");
-                if (_gameTime < nextMatingPossible)
-                {
-                    creature.cooldownUntil = DateTime.Now.Add(TimeSpan.FromSeconds(nextMatingPossible - _gameTime));
-                }
+                creature.cooldownUntil = GetCooldownUntil(creatureObject.GetPropertyValue<double>("NextAllowedMatingTime"));
             }
 
             // Ancestor linking is done later after entire collection is formed - here we just set the guids
@@ -421,7 +439,6 @@ namespace ARKBreedingStats
                 creature.colors[i] = creatureObject.GetPropertyValue<ArkByteValue>("ColorSetIndices", i)?.ByteValue ?? 0;
             }
 
-            bool isDead = creatureObject.GetPropertyValue<bool>("bIsDead");
             if (isDead)
             {
                 creature.Status = CreatureStatus.Dead; // dead is always dead
@@ -520,6 +537,8 @@ namespace ARKBreedingStats
                       | (creatureObject.Record.Properties.Get<bool>("MutagenApplied") ? CreatureFlags.MutagenApplied : CreatureFlags.None)
             };
 
+            bool isDead = properties.Get<bool>("bIsDead") || deathCacheCreatureIds.Contains(creatureObject.Id);
+
             // If it's a baby and still growing, work out growingUntil
             float babyAge = creatureObject.BabyAge ?? 1;
             if (babyAge < 1)
@@ -529,13 +548,11 @@ namespace ARKBreedingStats
                 if (bornSecondsAgo < maturationDuration - 120) // there seems to be a slight offset of one of these saved values, so don't display a creature as being in cooldown if it is about to leave it in the next 2 minutes
                     creature.growingUntil = DateTime.Now.Add(TimeSpan.FromSeconds(maturationDuration - bornSecondsAgo));
             }
-            else
+            else if (!creatureObject.IsInCryo && !isDead)
             {
-                double nextMatingPossible = creatureObject.Record.Properties.Get<double>("NextAllowedMatingTime");
-                if (_gameTime < nextMatingPossible)
-                {
-                    creature.cooldownUntil = DateTime.Now.Add(TimeSpan.FromSeconds(nextMatingPossible - _gameTime));
-                }
+                // Cryopodded creatures can store a stale NextAllowedMatingTime from a different time base,
+                // and dead creatures cannot breed anyway.
+                creature.cooldownUntil = GetCooldownUntil(properties.Get<double>("NextAllowedMatingTime"));
             }
 
             // Ancestor linking is done later after entire collection is formed - here we just set the guids
@@ -560,7 +577,6 @@ namespace ARKBreedingStats
                 creature.colors[i] = creatureObject.ColorRegions[i] ?? 0;
             }
 
-            bool isDead = properties.Get<bool>("bIsDead") || deathCacheCreatureIds.Contains(creatureObject.Id);
             // set all statuses via the property, it also updates the status flags
             creature.Status = isDead ? CreatureStatus.Dead
                 : creatureObject.IsInCryo ? CreatureStatus.Cryopod

@@ -50,6 +50,17 @@ namespace ARKBreedingStats.Tests
             Assert.AreEqual(collection.creatures.Count, collection.creatures.Select(c => c.guid).Distinct().Count(),
                 "The library must not contain creatures with duplicate guids.");
 
+            // Regression check: mating cooldowns must not be shifted by the save GameTime offset or use stale cryo values
+            var maxPlausibleCooldownEnd = DateTime.Now.AddDays(30);
+            var implausibleCooldowns = imported
+                .Where(c => c.cooldownUntil.HasValue && c.cooldownUntil.Value > maxPlausibleCooldownEnd)
+                .Select(c => $"{c.name} ({c.Species.name}): {c.cooldownUntil:u}")
+                .ToList();
+            Assert.AreEqual(0, implausibleCooldowns.Count,
+                "Imported mating cooldowns must be within a plausible range: " + string.Join(", ", implausibleCooldowns));
+            Assert.IsFalse(imported.Any(c => (c.Status == CreatureStatus.Dead || c.Status == CreatureStatus.Cryopod) && c.cooldownUntil.HasValue),
+                "Dead or cryopodded creatures should not have a mating cooldown.");
+
             // importing the same savegame again silently must not add, duplicate or update creatures
             var countBefore = collection.creatures.Count;
             var changedOnSecondImport = await ImportSavegame.ImportCollectionFromSavegame(collection, savePath, "testserver", silent: true);
