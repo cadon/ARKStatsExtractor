@@ -547,7 +547,7 @@ namespace ARKBreedingStats.values
             var serverMultipliersNonBreedingTaming = cc.serverMultipliers ?? V.serverMultipliersPresets.GetPreset(ServerMultipliersPresets.Official);
             var allowSpeedLeveling = serverMultipliersNonBreedingTaming.AllowSpeedLeveling || cc.Game != Ark.Asa;
             var allowFlyerSpeedLeveling = serverMultipliersNonBreedingTaming.AllowFlyerSpeedLeveling;
-            var switchFootTaTm = Properties.Settings.Default.SwitchFoodTaTm;
+            var switchFootTaTm = Properties.Settings.Default.SwitchFoodTaTm && cc.Game == Ark.Asa;
 
             foreach (var sp in Species)
             {

@@ -196,7 +196,7 @@ namespace ARKBreedingStats.settings
             _tt.SetToolTip(BtInfoGraphicColorTextOutlineAuto, "Set outline color automatically based on the text color");
             _tt.SetToolTip(CbInfoGraphicColorsByCreature, "Sets the colors of text, background and border based on the main color of the creature while using the lightness of the set colors");
             _tt.SetToolTip(CbInfoGraphicTintBackgroundByCreature, "Tints the background image based on the main color of the creature while using the lightness of the background color");
-            _tt.SetToolTip(CbSwitchFoodBonus, "The food stat values are used differently by ARK since a patch in November 2026. This option tries to compensate that to allow extractions.");
+            _tt.SetToolTip(CbSwitchFoodBonus, "The food stat values are used differently by ASA since a patch in November 2026.\nThis option tries to compensate that to allow extractions.\nThis setting has no effect when in ASE mode.");
 
             // localizations / translations
             // for a new translation
