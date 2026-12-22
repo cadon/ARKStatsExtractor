@@ -164,7 +164,7 @@ namespace ARKBreedingStats
             BtTraits.Location = new System.Drawing.Point(17, 459);
             BtTraits.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtTraits.Name = "BtTraits";
-            BtTraits.Size = new System.Drawing.Size(62, 23);
+            BtTraits.Size = new System.Drawing.Size(62, 26);
             BtTraits.TabIndex = 54;
             BtTraits.Text = "Traits";
             BtTraits.UseVisualStyleBackColor = true;
@@ -175,9 +175,8 @@ namespace ARKBreedingStats
             CbMutagen.Appearance = System.Windows.Forms.Appearance.Button;
             CbMutagen.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             CbMutagen.Location = new System.Drawing.Point(87, 459);
-            CbMutagen.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             CbMutagen.Name = "CbMutagen";
-            CbMutagen.Size = new System.Drawing.Size(65, 23);
+            CbMutagen.Size = new System.Drawing.Size(65, 26);
             CbMutagen.TabIndex = 53;
             CbMutagen.Text = "Mutagen";
             CbMutagen.UseVisualStyleBackColor = true;
@@ -483,7 +482,7 @@ namespace ARKBreedingStats
             cbNeutered.Location = new System.Drawing.Point(136, 488);
             cbNeutered.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             cbNeutered.Name = "cbNeutered";
-            cbNeutered.Size = new System.Drawing.Size(66, 23);
+            cbNeutered.Size = new System.Drawing.Size(66, 26);
             cbNeutered.TabIndex = 15;
             cbNeutered.Text = "Neutered";
             cbNeutered.UseVisualStyleBackColor = true;
@@ -517,7 +516,7 @@ namespace ARKBreedingStats
             buttonSex.Location = new System.Drawing.Point(87, 488);
             buttonSex.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             buttonSex.Name = "buttonSex";
-            buttonSex.Size = new System.Drawing.Size(41, 23);
+            buttonSex.Size = new System.Drawing.Size(41, 26);
             buttonSex.TabIndex = 14;
             buttonSex.Text = "?";
             buttonSex.UseVisualStyleBackColor = true;
@@ -728,7 +727,7 @@ namespace ARKBreedingStats
             // 
             lbName.AutoSize = true;
             lbName.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Underline, System.Drawing.GraphicsUnit.Point, 0);
-            lbName.Location = new System.Drawing.Point(4, 20);
+            lbName.Location = new System.Drawing.Point(4, 18);
             lbName.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             lbName.Name = "lbName";
             lbName.Size = new System.Drawing.Size(39, 15);
