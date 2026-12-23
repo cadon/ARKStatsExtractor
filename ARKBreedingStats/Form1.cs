@@ -450,6 +450,8 @@ namespace ARKBreedingStats
                 AsbServerStartListening();
                 listenToolStripMenuItem.Checked = true;
             }
+
+            InitializeSavegameAutoImport();
         }
 
         private void LoadAppSettings()

@@ -321,6 +321,7 @@ namespace ARKBreedingStats.settings
             fileLocationDataGridViewTextBoxColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgvFileLocation_Change = new System.Windows.Forms.DataGridViewButtonColumn();
             ImportWithQuickImport = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+            AutoImportSavegame = new System.Windows.Forms.DataGridViewCheckBoxColumn();
             dgvFileLocation_Delete = new System.Windows.Forms.DataGridViewButtonColumn();
             aTImportFileLocationBindingSource = new System.Windows.Forms.BindingSource(components);
             btAddSavegameFileLocation = new System.Windows.Forms.Button();
@@ -3932,7 +3933,7 @@ namespace ARKBreedingStats.settings
             dataGridView_FileLocations.AllowUserToDeleteRows = false;
             dataGridView_FileLocations.AutoGenerateColumns = false;
             dataGridView_FileLocations.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView_FileLocations.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { convenientNameDataGridViewTextBoxColumn, serverNameDataGridViewTextBoxColumn, fileLocationDataGridViewTextBoxColumn, dgvFileLocation_Change, ImportWithQuickImport, dgvFileLocation_Delete });
+            dataGridView_FileLocations.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { convenientNameDataGridViewTextBoxColumn, serverNameDataGridViewTextBoxColumn, fileLocationDataGridViewTextBoxColumn, dgvFileLocation_Change, ImportWithQuickImport, AutoImportSavegame, dgvFileLocation_Delete });
             dataGridView_FileLocations.DataSource = aTImportFileLocationBindingSource;
             dataGridView_FileLocations.Dock = System.Windows.Forms.DockStyle.Fill;
             dataGridView_FileLocations.Location = new System.Drawing.Point(4, 73);
@@ -3986,6 +3987,15 @@ namespace ARKBreedingStats.settings
             ImportWithQuickImport.ReadOnly = true;
             ImportWithQuickImport.ToolTipText = "If checked the savegame will be imported with the quick import button in the menu bar.";
             ImportWithQuickImport.Width = 70;
+            // 
+            // AutoImportSavegame
+            // 
+            AutoImportSavegame.DataPropertyName = "AutoImport";
+            AutoImportSavegame.HeaderText = "AutoImport";
+            AutoImportSavegame.Name = "AutoImportSavegame";
+            AutoImportSavegame.ReadOnly = true;
+            AutoImportSavegame.ToolTipText = "If checked the savegame will be imported automatically whenever the file changes (local files only, not for FTP locations).";
+            AutoImportSavegame.Width = 75;
             // 
             // dgvFileLocation_Delete
             // 
@@ -5922,6 +5932,7 @@ namespace ARKBreedingStats.settings
         private System.Windows.Forms.DataGridViewTextBoxColumn fileLocationDataGridViewTextBoxColumn;
         private System.Windows.Forms.DataGridViewButtonColumn dgvFileLocation_Change;
         private System.Windows.Forms.DataGridViewCheckBoxColumn ImportWithQuickImport;
+        private System.Windows.Forms.DataGridViewCheckBoxColumn AutoImportSavegame;
         private System.Windows.Forms.DataGridViewButtonColumn dgvFileLocation_Delete;
         private System.Windows.Forms.ComboBox CbbAppDefaultFontName;
         private System.Windows.Forms.CheckBox CbAutoExtractAddToLibrary;

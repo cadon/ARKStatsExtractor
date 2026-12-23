@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -18,7 +18,7 @@
     <Title>ARK Smart Breeding</Title>
     <Product>ARK Smart Breeding</Product>
     <Description>Extracts stats of creatures of the game ARK: Survival Evolved, saves them in a library, suggests breeding pairs and shows them in a list or pedigree.</Description>
-    <Copyright>Copyright © 2015 - 2026, main developer cadon</Copyright>
+    <Copyright>Copyright � 2015 - 2026, main developer cadon</Copyright>
     
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NeutralLanguage>en</NeutralLanguage>
@@ -37,6 +37,7 @@
 
 
   <ItemGroup>
+    <PackageReference Include="AsaSavegameToolkit" Version="1.0.2" />
     <PackageReference Include="System.Windows.Forms.DataVisualization" Version="1.0.0-prerelease.20110.1" />
     <PackageReference Include="System.Speech" Version="10.0.3" />
     <PackageReference Include="FluentFTP" Version="51.0.0" />
