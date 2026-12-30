@@ -1280,9 +1280,13 @@ namespace ARKBreedingStats.settings
 
             if (e.ColumnIndex == dgvFileLocation_Change.Index)
             {
-                ATImportFileLocation atImportFileLocation = EditFileLocation((ATImportFileLocation)aTImportFileLocationBindingSource[e.RowIndex]);
+                var previousLocation = (ATImportFileLocation)aTImportFileLocationBindingSource[e.RowIndex];
+                ATImportFileLocation atImportFileLocation = EditFileLocation(previousLocation);
                 if (atImportFileLocation != null)
                 {
+                    // the edit dialog does not know about the import flags, keep them
+                    atImportFileLocation.ImportWithQuickImport = previousLocation.ImportWithQuickImport;
+                    atImportFileLocation.AutoImport = previousLocation.AutoImport;
                     aTImportFileLocationBindingSource[e.RowIndex] = atImportFileLocation;
                     CheckSaveImportPath(atImportFileLocation.FileLocation);
                 }
@@ -1296,6 +1300,11 @@ namespace ARKBreedingStats.settings
                 // the control itself locks the checkbox to readonly, it seems only possible like this
                 if (aTImportFileLocationBindingSource[e.RowIndex] is ATImportFileLocation il)
                     il.ImportWithQuickImport = !il.ImportWithQuickImport;
+            }
+            else if (e.ColumnIndex == AutoImportSavegame.Index)
+            {
+                if (aTImportFileLocationBindingSource[e.RowIndex] is ATImportFileLocation il)
+                    il.AutoImport = !il.AutoImport;
             }
         }
 
