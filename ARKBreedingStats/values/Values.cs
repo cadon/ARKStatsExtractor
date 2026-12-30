@@ -368,7 +368,7 @@ namespace ARKBreedingStats.values
 
             try
             {
-                File.WriteAllText(filePath, "^(Aberrant |Tek |R\\-|X\\-)(.*)$@$2$1\n");
+                File.WriteAllText(filePath, "^(Aberrant |Tek |R\\-|X\\-|Autumn |Spring |Summer |Winter )(.*)$@$2$1\n");
                 ApplySpeciesOrdering();
             }
             catch
