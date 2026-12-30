@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -401,7 +402,7 @@ namespace ARKBreedingStats.values
             var lines = File.Exists(filePath) ? File.ReadAllLines(filePath).ToList() : [];
 
             // check if species is already a favorite
-            var favoriteOrderEntry = $"^{species.name}$@{ARKBreedingStats.species.Species.FavoritePrefix}{species.name}";
+            var favoriteOrderEntry = $"^{Regex.Escape(species.DescriptiveNameAndMod)}$@{ARKBreedingStats.species.Species.FavoritePrefix}{Regex.Escape(species.DescriptiveNameAndMod)}";
             var i = lines.IndexOf(favoriteOrderEntry);
             if (i != -1) lines.RemoveAt(i);
             else
@@ -426,7 +427,7 @@ namespace ARKBreedingStats.values
                     }
                     else
                     {
-                        Console.WriteLine($"unknown format for sort entry at line index {lineIndex}: {lines[lineIndex]}");
+                        Debug.WriteLine($"unknown format for sort entry at line index {lineIndex}: {lines[lineIndex]}");
                     }
                 }
                 else
@@ -456,10 +457,10 @@ namespace ARKBreedingStats.values
 
                     var r = new Regex(matchName);
 
-                    var matchedSpecies = _v.Species.Where(s => r.IsMatch(s.name)).ToArray();
+                    var matchedSpecies = _v.Species.Where(s => r.IsMatch(s.DescriptiveNameAndMod)).ToArray();
 
                     foreach (var s in matchedSpecies)
-                        s.SortName = r.Replace(s.name, replaceName);
+                        s.SortName = r.Replace(s.DescriptiveNameAndMod, replaceName);
                 }
 
                 // set each sortName of species without manual sortName to its speciesName
