@@ -1,0 +1,146 @@
+@{
+    var p = Pair;
+    var species = p.Mother.Species;
+    var records = p.Stats.Where(s => s.IsRecord && s.Counts).ToArray();
+    var times = Raising.TimesOf(species);
+}
+<div class="stack">
+    <div>
+        <h2 class="title">@L["{0} e {1}", p.Mother.name, p.Father.name]</h2>
+        <p class="muted">@L["{0}ª sugestão de {1}", p.Rank, Display.Species(species)]</p>
+    </div>
+    <div class="pair-pictures">
+        <CreaturePicture Species="species" Colors="p.Mother.colors" Sex="p.Mother.sex" />
+        <CreaturePicture Species="p.Father.Species" Colors="p.Father.colors" Sex="p.Father.sex" />
+    </div>
+    @foreach (var c in new[] { p.Mother, p.Father })
+    {
+        if (BreedingRecommendationService.WaitsUntil(c, DateTime.Now) is { } until)
+        {
+            <AlertBox Tone="warn" @key="c.guid">@L["{0} só pode acasalar em {1}.", c.name, Display.Duration(until - DateTime.Now)]</AlertBox>
+        }
+    }
+    @if (p.ExceedsLevelLimit)
+    {
+        <AlertBox Tone="warn">@L["O filhote pode passar do limite de nível do servidor."]</AlertBox>
+    }
+    @if (times != null)
+    {
+        <button type="button" class="btn btn-primary btn-full" @onclick="StartIncubation"><Icon Name="egg" />@(times.IsPregnancy ? L["Acasalaram: iniciar gestação"] : L["Acasalaram: iniciar incubação"])</button>
+    }
+    @if (p.Colors.Count > 0)
+    {
+        <div class="stack-sm">
+            <h3 class="strong">@L["Cores que o par traz"]</h3>
+            <ul class="facts">
+                @foreach (var color in p.Colors)
+                {
+                    <li @key="color.Region">
+                        <span class="row row-tight"><ColorSwatch Id="color.Wanted" Region="color.Region" />@(species.colors?.ElementAtOrDefault(color.Region)?.name is { Length: > 0 } name ? name : L["Região {0}", color.Region])</span>
+                        <span class="value">@(color is { Mother: true, Father: true } ? L["Os dois têm"] : color.IsPossible ? (color.Mother ? p.Mother : p.Father).name : L["Nenhum tem"])</span>
+                    </li>
+                }
+                <Fact Label="@L["Herdar todas as que o par tem"]">@Display.Percent(p.ColorChance)</Fact>
+            </ul>
+            <p class="muted">@L["Cada região vem da mãe ou do pai, com a mesma chance."]</p>
+        </div>
+    }
+    <div>
+        <h3 class="strong">@L["Por que este par"]</h3>
+        @if (records.Length == 0)
+        {
+            <p>@L["Este par não traz nenhum recorde. O ganho é só na média dos níveis."]</p>
+        }
+        else
+        {
+            <ul class="bullets">
+                @if (Names(records, InheritedFrom.Mother) is { } fromMother)
+                {
+                    <li><strong>@p.Mother.name</strong> @L["traz o recorde de {0}.", fromMother]</li>
+                }
+                @if (Names(records, InheritedFrom.Father) is { } fromFather)
+                {
+                    <li><strong>@p.Father.name</strong> @L["traz o recorde de {0}.", fromFather]</li>
+                }
+                @if (Names(records, InheritedFrom.Both) is { } fromBoth)
+                {
+                    <li>@L["Os dois têm o recorde de {0}: herança garantida.", fromBoth]</li>
+                }
+                @if (!p.CombinesRecords)
+                {
+                    <li>@L["Um dos pais já tem todos esses recordes, então o filhote não junta nada novo."]</li>
+                }
+            </ul>
+        }
+    </div>
+    <table class="table table-plain">
+        <caption class="sr-only">@L["Níveis dos pais e melhor nível possível no filhote"]</caption>
+        <thead><tr><th scope="col">@L["Stat"]</th><th scope="col" class="end">@(species.NoGender ? "1" : L["Mãe"])</th><th scope="col" class="end">@(species.NoGender ? "2" : L["Pai"])</th><th scope="col" class="end">@L["Filhote"]</th></tr></thead>
+        <tbody>
+            @foreach (var s in p.Stats)
+            {
+                <tr @key="s.Stat">
+                    <th scope="row">@Display.Stat(s.Stat, species)</th>
+                    <td class="end @(IsBest(s, InheritedFrom.Mother) ? "strong" : "muted")"><SplitLevel Wild="p.Mother.levelsWild[s.Stat]" Mutated="Display.MutationLevel(p.Mother, s.Stat)" /></td>
+                    <td class="end @(IsBest(s, InheritedFrom.Father) ? "strong" : "muted")"><SplitLevel Wild="p.Father.levelsWild[s.Stat]" Mutated="Display.MutationLevel(p.Father, s.Stat)" /></td>
+                    <td class="end strong"><span class="best">@if (s.IsRecord) { <Icon Name="star" Class="star" /> }<SplitLevel Wild="s.Best" Mutated="s.BestMutated" />@if (s.IsRecord) { <span class="sr-only"> (@L["recorde"])</span> }</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <ul class="facts">
+        <Fact Label="@L["Nível do filhote"]">@(p.LowestLevel == p.HighestLevel ? p.HighestLevel : L["{0} a {1}", p.LowestLevel, p.HighestLevel])</Fact>
+        @if (records.Length > 0)
+        {
+            <Fact Label="@L["Herdar todos os recordes"]">@Display.Percent(p.Chance)</Fact>
+        }
+        <Fact Label="@L["Ter alguma mutação"]">@Display.Percent(p.MutationProbability)</Fact>
+        @if (p.Mother.Mutations + p.Father.Mutations > 0)
+        {
+            <Fact Label="@L["Mutações acumuladas"]">@Display.Number(p.Mother.Mutations + p.Father.Mutations)</Fact>
+        }
+        @if (times != null)
+        {
+            <Fact Label="@(times.IsPregnancy ? L["Gestação"] : L["Incubação"])">@Display.Duration(times.Incubation)</Fact>
+            @if (Raising.EggTemperature(species) is { } egg)
+            {
+                <Fact Label="@L["Temperatura do ovo"]">@Display.Temperature(egg.min, egg.max, Preferences.Current.TemperatureInCelsius)</Fact>
+            }
+            <Fact Label="@L["Crescimento"]">@Display.Duration(times.Maturation)</Fact>
+            <Fact Label="@L["Cooldown da fêmea"]">@L["{0} a {1}", Display.Duration(times.CooldownMin), Display.Duration(times.CooldownMax)]</Fact>
+        }
+    </ul>
+    @if (OffspringLevels.Of(p) is { Count: > 1 } levels)
+    {
+        <details>
+            <summary>@L["Chance de cada nível"]</summary>
+            <LevelChart Levels="levels" />
+        </details>
+    }
+    <p class="muted">@L["Quando os pais têm níveis diferentes, o filhote tem 55% de chance de herdar o maior, em cada stat."]</p>
+</div>
+
+@code {
+    [Inject] private RaisingService Raising { get; set; }
+    [Inject] private TrackingService Tracking { get; set; }
+
+    [Parameter, EditorRequired] public PairSuggestion Pair { get; set; }
+
+    private string Names(InheritedStat[] records, InheritedFrom from) => records.Any(s => s.From == from) ? Display.StatNames(records.Where(s => s.From == from).Select(s => s.Stat), Pair.Mother.Species) : null;
+
+    private static bool IsBest(InheritedStat s, InheritedFrom from) => s.From == from || s.From == InheritedFrom.Both;
+
+    private void StartIncubation()
+    {
+        var (mother, father) = (Pair.Mother, Pair.Father);
+        var cooldown = mother.cooldownUntil;
+        Tracking.StartIncubation(mother, father);
+        var entry = Tracking.Incubations.First(i => i.Mother == mother && i.Father == father);
+        Toaster.ShowUndo(L["Filhote de {0} e {1} em Acompanhamento", mother.name, father.name], L["Desfazer: iniciar incubação"], () =>
+        {
+            Tracking.Remove(entry);
+            Library.Update([mother], c => c.cooldownUntil = cooldown);
+            return Task.CompletedTask;
+        });
+    }
+}

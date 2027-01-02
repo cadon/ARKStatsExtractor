@@ -1,0 +1,29 @@
+@{
+    var draft = Flow.Draft;
+}
+<div class="creature-head">
+    <CreatureIcon Sex="@(draft?.Sex ?? Sex.Unknown)" Large="true" Species="draft?.Species" Colors="draft?.Colors" />
+    <div>
+        <h2 class="title">@(Flow.Title ?? L["Nova criatura"])</h2>
+        <p class="muted">@Description</p>
+    </div>
+</div>
+@ChildContent
+<button type="button" class="btn btn-ghost btn-full muted" @onclick="DiscardAsync">@L["Descartar"]</button>
+
+@code {
+    [Inject] private AddFlow Flow { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private string Description => Flow.Draft is { } d ? Describe(L, Display, d) : L["Ainda sem níveis"];
+
+    public static string Describe(Texts texts, Display display, CreatureDraft d) =>
+        texts["{0}, nível {1}, {2}", d.Species.DescriptiveName, display.Number(d.Level), display.Origin(d.Origin).ToLower(texts.Culture)];
+
+    private Task DiscardAsync() => State.GuardAsync(() =>
+    {
+        Flow.Discard();
+        State.Go("/adicionar");
+        return Task.CompletedTask;
+    });
+}

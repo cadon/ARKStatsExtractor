@@ -1,0 +1,11 @@
+<span class="swatch" title="@Title" style="background:@Background;color:@ReadableColor.On(Color)"><span aria-hidden="true">@Id</span><span class="sr-only">@Title</span></span>
+
+@code {
+    [Parameter, EditorRequired] public byte Id { get; set; }
+    /// <summary>-1: without region</summary>
+    [Parameter] public int Region { get; set; } = -1;
+
+    private System.Drawing.Color Color => CreatureColors.CreatureColor(Id);
+    private string Background => $"rgb({Color.R} {Color.G} {Color.B})";
+    private string Title => (Region >= 0 ? L["Região {0}:", Region] + " " : null) + (Id == 0 ? L["sem cor"] : $"{CreatureColors.CreatureColorName(Id)} ({Id})");
+}

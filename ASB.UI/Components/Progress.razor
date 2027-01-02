@@ -1,0 +1,11 @@
+<div class="progress" role="progressbar" aria-label="@Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent"><div style="width:@Width%"></div></div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; }
+    /// <summary>0 to 1</summary>
+    [Parameter] public double Value { get; set; }
+
+    private string Width => (100 * Math.Clamp(Value, 0, 1)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private int Percent => (int)(100 * Math.Clamp(Value, 0, 1));
+}

@@ -1,0 +1,62 @@
+@implements IDisposable
+@inject Toaster Toaster
+@inject Browser Browser
+
+<div role="status" class="sr-only">@Toaster.Announcement</div>
+<section class="toasts" aria-label="@L["Avisos"]">
+    @if (Toaster.Current is { } toast)
+    {
+        <div class="toast" data-bad="@(toast.IsError ? "" : null)" @key="toast">
+            <Icon Name="@(toast.IsError ? "triangle-alert" : "circle-check")" />
+            <div>
+                <strong>@toast.Text</strong>
+                @if (toast.Detail != null)
+                {
+                    <p class="muted">@toast.Detail</p>
+                }
+            </div>
+            @if (toast.Action != null)
+            {
+                <button type="button" class="btn btn-outline" @onclick="() => Toaster.RunAsync(toast)">
+                    @if (toast.ActionLabel == null)
+                    {
+                        <Icon Name="undo-2" />
+                    }
+                    @(toast.ActionLabel ?? L["Desfazer"])
+                </button>
+            }
+            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Fechar aviso"]" @onclick="Toaster.Dismiss"><Icon Name="x" /></button>
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly TimeSpan Duration = TimeSpan.FromSeconds(20);
+    private Toast _timed;
+
+    protected override void OnInitialized() => Toaster.Changed += Update;
+
+    private void Update()
+    {
+        _ = InvokeAsync(StateHasChanged);
+        if (Toaster.Current == null || Toaster.Current == _timed) return;
+        _timed = Toaster.Current;
+        _ = InvokeAsync(() => HideLaterAsync(_timed));
+    }
+
+    /// <summary>
+    /// Enough time to read the message and to undo. It stays while the user points at it.
+    /// </summary>
+    private async Task HideLaterAsync(Toast toast)
+    {
+        var end = DateTime.UtcNow + Duration;
+        while (DateTime.UtcNow < end || await Browser.IsToastHeldAsync())
+        {
+            await Task.Delay(1000);
+            if (Toaster.Current != toast) return;
+        }
+        Toaster.Dismiss();
+    }
+
+    public void Dispose() => Toaster.Changed -= Update;
+}

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adicionar criatura – ARK Smart Breeding (protótipo)</title>
+<style>
+:root {
+  --bg: #f3f6f5; --surface: #ffffff; --text: #17211f; --muted: #4a5a56;
+  --line: #d3dcd9; --control: #6c7d79;
+  --accent: #0a6158; --on-accent: #ffffff; --accent-soft: #e0efec;
+  --warn: #6f3d00; --warn-bg: #fff2d9; --error: #9b1a1a; --error-bg: #fdecea;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #121a19; --surface: #1b2524; --text: #e6edeb; --muted: #a9b8b4;
+  --line: #33413e; --control: #82948f;
+  --accent: #6fd3c3; --on-accent: #0b2622; --accent-soft: #1f3a36;
+  --warn: #ffd08a; --warn-bg: #3a2c12; --error: #ffb3ab; --error-bg: #3d1c1a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { font-size: 100%; }
+html[data-size="grande"] { font-size: 112.5%; }
+html[data-size="maior"] { font-size: 125%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .5rem; font-weight: 600; }
+h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 .5rem; font-weight: 600; }
+p { margin: 0 0 1rem; max-width: 65ch; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1:focus, main:focus { outline: none; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 2; background: var(--accent); color: var(--on-accent); padding: .5rem 1rem; border-radius: 6px; }
+.skip:focus { top: 1rem; }
+
+/* Estrutura */
+.shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { font-weight: 600; font-size: 1.125rem; margin: 0; padding: 0 .75rem; }
+.side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.side nav a { display: block; padding: .625rem .75rem; min-height: 2.75rem; border-radius: 6px; color: var(--text); text-decoration: none; }
+.side nav a:hover { background: var(--bg); }
+.side nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: .25em; }
+.proto { margin: auto 0 0; padding: 0 .75rem; font-size: .875rem; color: var(--muted); }
+main { padding: 2rem clamp(1rem, 4vw, 3rem) 4rem; }
+.page { max-width: 58rem; }
+.context { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9375rem; color: var(--muted); margin-bottom: 1.5rem; }
+
+h1 + .notice { margin-top: 1.25rem; }
+#f-escolha { max-width: none; }
+
+/* Passos */
+.steps { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; padding: 0 0 1rem; margin: 0 0 2rem; border-bottom: 1px solid var(--line); }
+.steps li { color: var(--muted); }
+.steps li[aria-current] { color: var(--text); font-weight: 600; }
+
+/* Blocos */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; }
+.panel > :last-child { margin-bottom: 0; }
+.notice { border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+.notice > :last-child { margin-bottom: 0; }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.notice.error { background: var(--error-bg); color: var(--error); }
+.notice.ok { background: var(--accent-soft); color: var(--accent); }
+.notice a { color: inherit; }
+.files { list-style: none; margin: 0 0 1rem; padding: 0; }
+.files li + li { border-top: 1px solid var(--line); }
+.files button { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; text-align: left; background: none; border: 0; border-radius: 6px; padding: .75rem .5rem; color: var(--text); font: inherit; cursor: pointer; }
+.files button:hover { background: var(--bg); }
+.files strong { display: block; font-weight: 600; }
+
+/* Botões */
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: 1.5rem; }
+.btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1.25rem; border-radius: 6px; border: 1px solid var(--control); background: var(--surface); color: var(--text); font: inherit; text-decoration: none; cursor: pointer; }
+.btn:hover { background: var(--bg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { text-decoration: underline; }
+
+/* Formulários */
+form { max-width: 44rem; }
+fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: .5rem; }
+.field { margin-bottom: 1.25rem; }
+.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.hint { font-size: .9375rem; color: var(--muted); margin: 0 0 .375rem; }
+.err { color: var(--error); font-size: .9375rem; font-weight: 600; margin: .25rem 0 0; }
+input:not([type="radio"]), select, textarea { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--control); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+[aria-invalid="true"] { border: 2px solid var(--error) !important; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0 1rem; }
+.short { max-width: 14rem; }
+.radios { display: flex; flex-wrap: wrap; gap: .5rem; }
+.radio { display: flex; align-items: flex-start; gap: .625rem; min-height: 2.75rem; padding: .625rem 1rem .625rem .75rem; border: 1px solid var(--control); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.radio input { width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0; accent-color: var(--accent); flex: none; }
+.radio:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.radio strong { display: block; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; }
+details { margin-bottom: 1.25rem; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: .625rem 0; }
+
+/* Tabelas */
+.scroll { overflow-x: auto; margin-bottom: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; font-weight: 600; padding: 1rem 1rem .5rem; }
+th, td { text-align: left; padding: .625rem 1rem; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: 0; font-size: .9375rem; color: var(--muted); font-weight: 600; }
+tbody th { font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.best { color: var(--accent); font-weight: 600; }
+.todo { color: var(--warn); font-weight: 600; }
+
+@media (max-width: 50rem) {
+  .shell { display: block; }
+  .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 1rem; gap: .75rem; }
+  .side ul { flex-direction: row; flex-wrap: wrap; }
+  main { padding-top: 1.5rem; }
+  th, td { padding: .5rem .625rem; }
+}
+</style>
+</head>
+<body>
+  <a class="skip" id="skip" href="#conteudo">Ir para o conteúdo</a>
+  <div class="shell">
+    <header class="side">
+      <p class="brand">ARK Smart Breeding</p>
+      <nav aria-label="Principal"><ul id="nav"></ul></nav>
+      <p class="proto">Protótipo com dados fictícios. Nada é calculado nem gravado.</p>
+    </header>
+    <main id="conteudo" tabindex="-1"></main>
+  </div>
+  <div id="live" class="sr" role="status"></div>
+<script>
+'use strict';
+// Protótipo: os resultados abaixo são fixos. Nenhum cálculo do app real é feito aqui.
+
+const STATS = [
+  ['vida', 'Vida'], ['estamina', 'Estamina'], ['oxigenio', 'Oxigênio'], ['comida', 'Comida'],
+  ['peso', 'Peso'], ['dano', 'Dano (%)'], ['torpor', 'Torpor'],
+];
+const statName = id => STATS.find(s => s[0] === id)[1].replace(' (%)', '');
+
+// níveis: [selvagem, domado, mutação]
+const EXAMPLES = {
+  unico: {
+    file: 'Rex_Aurora.ini', when: 'há 2 minutos', name: 'Aurora', species: 'Rex', sex: 'Fêmea', origin: 'domada', level: 223, te: 98,
+    values: { vida: 9460, estamina: 1890, oxigenio: 645, comida: 13800, peso: 870, dano: 315, torpor: 22475 },
+    levels: { vida: [38, 0, 0], estamina: [35, 0, 0], oxigenio: [33, 0, 0], comida: [36, 0, 0], peso: [37, 0, 0], dano: [43, 0, 0] },
+  },
+  escolha: {
+    file: 'Rex_Trovao.ini', when: 'há 10 minutos', name: 'Trovão', species: 'Rex', sex: 'Macho', origin: 'domada', level: 233, te: 97,
+    values: { vida: 11350, estamina: 1890, oxigenio: 645, comida: 13800, peso: 870, dano: 368, torpor: 22475 },
+    levels: { estamina: [35, 0, 0], oxigenio: [33, 0, 0], comida: [36, 0, 0], peso: [37, 0, 0] },
+    options: [
+      { vida: [38, 5, 0], dano: [43, 5, 0] },
+      { vida: [40, 3, 0], dano: [41, 7, 0] },
+    ],
+  },
+  falha: {
+    file: 'Rex_Brasa.ini', when: 'ontem', name: 'Brasa', species: 'Rex', sex: 'Fêmea', origin: 'criada', level: 250, imprint: 100,
+    values: { vida: 11000, estamina: 2100, oxigenio: 645, comida: 13800, peso: 910, dano: 370, torpor: 25100 },
+    levels: { vida: [45, 0, 0], estamina: [40, 0, 0], oxigenio: [33, 0, 0], comida: [36, 0, 0], peso: [41, 0, 0], dano: [50, 0, 4] },
+    failsWith: 'multiplicadores',
+  },
+};
+const ORIGINS = { selvagem: 'Selvagem', domada: 'Domada', criada: 'Criada por você' };
+
+const library = [
+  { name: 'Titã', species: 'Rex', sex: 'Macho', level: 226, best: 'Vida 40' },
+  { name: 'Safira', species: 'Rex', sex: 'Fêmea', level: 219, best: 'Estamina 41' },
+];
+const libraryBest = { vida: 40, estamina: 41, oxigenio: 36, comida: 38, peso: 39, dano: 42 };
+
+const settings = { game: 'ASA', server: 'Servidor personalizado', theme: 'auto', size: 'normal' };
+let draft = null; // criatura em andamento
+let lastSaved = null;
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fmt = n => Number(n).toLocaleString('pt-BR');
+const say = text => { $('#live').textContent = ''; setTimeout(() => { $('#live').textContent = text; }, 50); };
+const go = path => { if (location.hash === '#' + path) render(true); else location.hash = path; };
+
+// ---------- Navegação ----------
+const NAV = [
+  ['/adicionar', 'Adicionar criatura'], ['/biblioteca', 'Biblioteca'], ['/breeding', 'Breeding'],
+  ['/acompanhamento', 'Acompanhamento'], ['/configuracoes', 'Configurações'],
+];
+const STEPS = [['/adicionar', 'Origem'], ['/adicionar/dados', 'Dados'], ['/adicionar/resultado', 'Resultado'], ['/adicionar/salvar', 'Salvar']];
+
+const steps = current => `<ol class="steps" aria-label="Etapas">${STEPS.map(([path, label], i) => {
+  const text = `${i + 1}. ${label}`;
+  if (i === current) return `<li aria-current="step">${text}</li>`;
+  return `<li>${i < current ? `<a href="#${path}">${text}</a>` : text}</li>`;
+}).join('')}</ol>`;
+
+const context = () => `<div class="context"><span>${settings.game === 'ASA' ? 'Ascended (ASA)' : 'Evolved (ASE)'}</span><span>${esc(settings.server)}</span><a href="#/configuracoes">Alterar jogo ou servidor</a></div>`;
+
+// ---------- Telas ----------
+const screens = {
+  '/adicionar': {
+    title: 'Adicionar criatura',
+    html: () => `${context()}${steps(0)}
+      <h1 tabindex="-1">Adicionar criatura</h1>
+      <p>Use um arquivo exportado pelo jogo ou digite os valores que aparecem no inventário da criatura.</p>
+      <section class="panel" aria-labelledby="h-arq">
+        <h2 id="h-arq">Arquivos exportados recentes</h2>
+        <p class="hint">No jogo, abra o inventário da criatura e escolha “Export”. O arquivo aparece aqui.</p>
+        <ul class="files">${Object.entries(EXAMPLES).map(([id, e]) => `
+          <li><button type="button" data-act="importar" data-id="${id}">
+            <span><strong>${esc(e.name)}</strong><span class="muted">${esc(e.species)}, nível ${e.level}</span></span>
+            <span class="muted">Exportado ${e.when}</span></button></li>`).join('')}</ul>
+        <button type="button" class="btn" data-act="outro-arquivo">Escolher outro arquivo</button>
+      </section>
+      <section class="panel" aria-labelledby="h-man">
+        <h2 id="h-man">Sem arquivo?</h2>
+        <p>Você vai precisar do nível e dos valores de cada stat.</p>
+        <button type="button" class="btn" data-act="manual">Digitar valores</button>
+      </section>`,
+  },
+
+  '/adicionar/dados': {
+    title: 'Dados da criatura',
+    html: () => {
+      draft ??= newDraft();
+      const d = draft;
+      return `${context()}${steps(1)}
+      <h1 tabindex="-1">Dados da criatura</h1>
+      ${d.file ? `<p>Dados lidos de <strong>${esc(d.file)}</strong>. Corrija só o que estiver errado.</p>`
+        : `<p>Copie os valores do inventário da criatura, sem comida ou equipamento que altere os stats.</p>
+           <p><button type="button" class="btn" data-act="preencher">Preencher com um exemplo</button></p>`}
+      <div id="erros"></div>
+      <form id="f-dados" novalidate>
+        <div class="grid">
+          ${field('species', 'Espécie', d.species, { list: 'especies' })}
+          ${field('level', 'Nível total', d.level, { inputmode: 'numeric' })}
+        </div>
+        <datalist id="especies"><option value="Rex"><option value="Raptor"><option value="Argentavis"><option value="Giganotosaurus"><option value="Therizinosaur"></datalist>
+        <fieldset><legend>Como você conseguiu a criatura?</legend>
+          <div class="radios">${Object.entries(ORIGINS).map(([v, l]) => radio('origin', v, l, d.origin === v)).join('')}</div>
+        </fieldset>
+        <div id="condicional">${conditional(d)}</div>
+        <fieldset><legend>Valores dos stats</legend>
+          <p class="hint">Use o valor máximo. Em “9.000 / 9.460”, digite 9.460.</p>
+          <div class="grid">${STATS.map(([id, label]) => field('s-' + id, label, d.values[id] === undefined ? '' : fmt(d.values[id]), { inputmode: 'decimal' })).join('')}</div>
+        </fieldset>
+        <div class="actions"><button class="btn primary">Ver resultado</button><a class="btn" href="#/adicionar">Voltar</a></div>
+      </form>`;
+    },
+  },
+
+  '/adicionar/resultado': {
+    title: 'Resultado', needsDraft: true,
+    html: () => draft.outcome === 'ok' ? resultHtml() : failureHtml(),
+  },
+
+  '/adicionar/salvar': {
+    title: 'Salvar na biblioteca', needsDraft: true,
+    html: () => `${context()}${steps(3)}
+      <h1 tabindex="-1">Salvar na biblioteca</h1>
+      <p>${esc(draft.species)}, nível ${fmt(draft.level)}, ${ORIGINS[draft.origin].toLowerCase()}.</p>
+      <div id="erros"></div>
+      <form id="f-salvar" novalidate>
+        ${field('name', 'Nome', draft.name || `${draft.species} ${draft.level}`)}
+        <div class="grid">
+          ${select('sex', 'Sexo', ['Não sei', 'Fêmea', 'Macho'], draft.sex)}
+          ${field('owner', 'Dono (opcional)', draft.owner)}
+        </div>
+        <fieldset><legend>Pais (opcional)</legend>
+          <p class="hint">Ajuda a reconhecer mutações e a sugerir pares melhores.</p>
+          <div class="grid">
+            ${select('mother', 'Mãe', ['Não informada', ...library.filter(c => c.sex === 'Fêmea').map(c => c.name)], draft.mother)}
+            ${select('father', 'Pai', ['Não informado', ...library.filter(c => c.sex === 'Macho').map(c => c.name)], draft.father)}
+          </div>
+        </fieldset>
+        <details><summary>Mais detalhes</summary>
+          <div class="grid">
+            ${field('tribe', 'Tribo', draft.tribe)}
+            ${select('status', 'Situação', ['Disponível', 'Em criopod', 'Indisponível', 'Morta'], draft.status)}
+          </div>
+          <div class="field"><label for="notes">Anotações</label><textarea id="notes" name="notes" rows="3">${esc(draft.notes)}</textarea></div>
+        </details>
+        <div class="actions"><button class="btn primary">Salvar criatura</button><a class="btn" href="#/adicionar/resultado">Voltar</a></div>
+      </form>`,
+  },
+
+  '/adicionar/pronto': {
+    title: 'Criatura salva',
+    html: () => !lastSaved ? null : `${context()}
+      <h1 tabindex="-1">${esc(lastSaved)} já está na biblioteca</h1>
+      <p>Neste protótipo, ela some ao recarregar a página.</p>
+      <div class="actions"><a class="btn primary" href="#/adicionar">Adicionar outra</a><a class="btn" href="#/biblioteca">Ver na biblioteca</a></div>`,
+  },
+
+  '/biblioteca': {
+    title: 'Biblioteca',
+    html: () => `${context()}<h1 tabindex="-1">Biblioteca</h1>
+      <p>Lista simplificada, só para mostrar onde a criatura aparece depois de salva. A tela completa terá busca, filtros e detalhes.</p>
+      <div class="scroll" role="region" aria-label="Criaturas" tabindex="0"><table>
+        <caption>${library.length} criaturas</caption>
+        <thead><tr><th scope="col">Nome</th><th scope="col">Espécie</th><th scope="col">Sexo</th><th scope="col" class="num">Nível</th><th scope="col">Melhor stat</th></tr></thead>
+        <tbody>${library.map(c => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(c.species)}</td><td>${esc(c.sex)}</td><td class="num">${fmt(c.level)}</td><td>${esc(c.best)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <a class="btn primary" href="#/adicionar">Adicionar criatura</a>`,
+  },
+  '/breeding': later('Breeding', 'Vai sugerir os melhores pares e explicar o motivo de cada sugestão.'),
+  '/acompanhamento': later('Acompanhamento', 'Vai reunir filhotes em crescimento, timers e taming.'),
+
+  '/configuracoes': {
+    title: 'Configurações',
+    html: () => `<h1 tabindex="-1">Configurações</h1>
+      <p>Só o que afeta este protótipo. As mudanças valem na hora.</p>
+      <form id="f-config">
+        ${choice('game', 'Jogo', [['ASA', 'Ascended (ASA)'], ['ASE', 'Evolved (ASE)']])}
+        ${choice('server', 'Servidor', [['Servidor oficial', 'Oficial'], ['Servidor personalizado', 'Personalizado']])}
+        ${choice('theme', 'Tema', [['auto', 'Igual ao Windows'], ['light', 'Claro'], ['dark', 'Escuro']])}
+        ${choice('size', 'Tamanho do texto', [['normal', 'Normal'], ['grande', 'Grande'], ['maior', 'Maior']])}
+      </form>`,
+  },
+};
+
+function later(title, text) {
+  return { title, html: () => `<h1 tabindex="-1">${title}</h1><p>${text}</p><p class="muted">Esta área ainda não foi desenhada. O protótipo atual cobre só a adição de criaturas.</p><a class="btn" href="#/adicionar">Ir para Adicionar criatura</a>` };
+}
+
+// ---------- Componentes ----------
+function field(id, label, value, attrs = {}) {
+  const extra = Object.entries(attrs).map(([k, v]) => ` ${k}="${v}"`).join('');
+  return `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${id}" value="${esc(value)}" autocomplete="off"${extra}></div>`;
+}
+function select(id, label, options, value) {
+  return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}">${options.map(o => `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+}
+function radio(name, value, label, checked, detail = '') {
+  return `<label class="radio"><input type="radio" name="${name}" value="${esc(value)}"${checked ? ' checked' : ''}><span>${detail ? `<strong>${label}</strong>${detail}` : label}</span></label>`;
+}
+function choice(name, legend, options) {
+  return `<fieldset><legend>${legend}</legend><div class="radios">${options.map(([v, l]) => radio(name, v, l, settings[name] === v)).join('')}</div></fieldset>`;
+}
+function conditional(d) {
+  if (d.origin === 'domada') return `<div class="short"><div class="field"><label for="te">Eficácia da domesticação (%)</label><p class="hint" id="te-h">Deixe vazio se não souber.</p><input id="te" name="te" inputmode="decimal" aria-describedby="te-h" autocomplete="off" value="${esc(d.te)}"></div></div>`;
+  if (d.origin === 'criada') return `<div class="short"><div class="field"><label for="imprint">Imprinting (%)</label><p class="hint" id="im-h">De 0 a 100, como aparece no jogo.</p><input id="imprint" name="imprint" inputmode="decimal" aria-describedby="im-h" autocomplete="off" value="${esc(d.imprint)}"></div></div>`;
+  return '';
+}
+
+// ---------- Resultado ----------
+const levelsNow = () => ({ ...draft.levels, ...(draft.options?.[draft.option] ?? {}) });
+const wildTotal = l => l[0] + l[2];
+const pending = () => draft.options && draft.option === undefined;
+
+function summary() {
+  const levels = levelsNow();
+  const records = Object.keys(levels).filter(s => wildTotal(levels[s]) > libraryBest[s]).map(statName);
+  const [top] = Object.entries(levels).sort((a, b) => wildTotal(b[1]) - wildTotal(a[1]));
+  const best = `O ponto mais forte é <strong>${statName(top[0])}</strong>, com ${wildTotal(top[1])} níveis herdáveis.`;
+  if (!records.length) return `${best} Nenhum stat supera os Rex da sua biblioteca.`;
+  const list = new Intl.ListFormat('pt-BR').format(records);
+  return `${best} Supera os Rex da sua biblioteca em: <strong>${list}</strong>.`;
+}
+
+function resultTable() {
+  const levels = levelsNow();
+  const showMut = settings.game === 'ASA' && draft.origin === 'criada';
+  const cols = showMut ? 6 : 5;
+  return `<div class="scroll" role="region" aria-label="Níveis por stat" tabindex="0"><table>
+    <caption>Níveis por stat</caption>
+    <thead><tr><th scope="col">Stat</th><th scope="col" class="num">Valor</th><th scope="col" class="num">Selvagens</th>${showMut ? '<th scope="col" class="num">Mutação</th>' : ''}<th scope="col" class="num">Domados</th><th scope="col">Comparação com a biblioteca</th></tr></thead>
+    <tbody>${STATS.filter(([id]) => id !== 'torpor').map(([id]) => {
+      const l = levels[id];
+      const head = `<th scope="row">${statName(id)}</th><td class="num">${fmt(draft.values[id])}${id === 'dano' ? '%' : ''}</td>`;
+      if (!l) return `<tr>${head}<td colspan="${cols - 2}" class="todo">Depende da sua escolha acima</td></tr>`;
+      const diff = wildTotal(l) - libraryBest[id];
+      const cmp = diff > 0 ? `<span class="best">Melhor da biblioteca (+${diff})</span>` : diff === 0 ? 'Igual ao melhor' : `Abaixo do melhor (${libraryBest[id]})`;
+      return `<tr>${head}<td class="num">${l[0]}</td>${showMut ? `<td class="num">${l[2]}</td>` : ''}<td class="num">${l[1]}</td><td>${cmp}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+function resultHtml() {
+  const d = draft;
+  return `${context()}${steps(2)}
+    <h1 tabindex="-1">${d.options ? 'Falta uma escolha sua' : 'Níveis encontrados'}</h1>
+    <p>${esc(d.name || d.species)}: ${esc(d.species)}, nível ${fmt(d.level)}, ${ORIGINS[d.origin].toLowerCase()}.</p>
+    ${d.retried ? '<div class="notice ok"><p>Resultado calculado com os multiplicadores oficiais.</p></div>' : ''}
+    <div id="erros"></div>
+    ${d.options ? `<form id="f-escolha"><fieldset class="panel">
+        <legend class="sr">Quantos pontos você colocou na criatura depois de domar?</legend>
+        <h2 aria-hidden="true">Quantos pontos você colocou na criatura depois de domar?</h2>
+        <p>Dois resultados dão exatamente os mesmos valores. Os outros stats já estão definidos.</p>
+        <div class="choices">${d.options.map((o, i) => radio('option', i, `${o.vida[1]} em Vida e ${o.dano[1]} em Dano`, d.option === i, `Níveis selvagens: Vida ${o.vida[0]}, Dano ${o.dano[0]}`)).join('')}</div>
+      </fieldset></form>` : ''}
+    <div id="saida">${outputHtml()}</div>
+    <details><summary>O que significam esses níveis?</summary>
+      <p><strong>Selvagens</strong> passam para os filhotes: são os que importam para breeding.</p>
+      <p><strong>Mutação</strong> também passa para os filhotes e aparece só no ASA, em criaturas criadas.</p>
+      <p><strong>Domados</strong> são os pontos que você distribuiu. Eles não são herdados.</p></details>
+    <div class="actions"><button type="button" class="btn primary" data-act="continuar">Continuar para salvar</button><a class="btn" href="#/adicionar/dados">Corrigir dados</a></div>`;
+}
+const outputHtml = () => (pending() ? '' : `<p>${summary()}</p>`) + resultTable();
+
+function failureHtml() {
+  const d = draft;
+  const typo = d.outcome === 'digitacao';
+  return `${context()}${steps(2)}
+    <h1 tabindex="-1">Não foi possível encontrar os níveis</h1>
+    ${typo ? `
+      <div class="notice error"><p><strong>Causa provável: algum dado foi digitado errado.</strong></p>
+        <p>Estes campos não combinam com o restante: ${new Intl.ListFormat('pt-BR').format(d.wrong.map(w => `<strong>${w.label}</strong>`))}.</p></div>
+      <p>Confira também se a criatura estava sem equipamento e com o nível correto.</p>
+      <p class="muted">Neste protótipo, só os valores do exemplo são reconhecidos.</p>
+      <div class="actions"><button type="button" class="btn primary" data-act="corrigir">Corrigir ${esc(d.wrong[0].label)}</button><a class="btn" href="#/adicionar">Escolher outra origem</a></div>`
+    : `
+      <div class="notice error"><p><strong>Causa provável: os multiplicadores do servidor estão diferentes.</strong></p>
+        <p>O arquivo de ${esc(d.name)} foi lido corretamente, mas os valores não combinam com a configuração atual.</p></div>
+      <p>Se esta criatura é de um servidor oficial, tente de novo com os multiplicadores oficiais. Sua configuração não será alterada.</p>
+      <div class="actions"><button type="button" class="btn primary" data-act="tentar-oficial">Tentar com multiplicadores oficiais</button><a class="btn" href="#/configuracoes">Revisar configuração</a></div>
+      <details><summary>Outras causas possíveis</summary><ul><li>A criatura vem de um mod que não está carregado.</li><li>O arquivo foi exportado antes de uma mudança no servidor.</li></ul></details>`}`;
+}
+
+// ---------- Dados ----------
+const newDraft = () => ({ species: '', level: '', origin: 'domada', values: {} });
+const fromExample = id => structuredClone({ ...EXAMPLES[id], example: id });
+const parseNum = t => { const s = String(t).trim().replace(/\s|%/g, ''); return s === '' ? NaN : Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/\.(?=\d{3}(\D|$))/g, '')); };
+
+function showErrors(list) {
+  document.querySelectorAll('.err').forEach(e => e.remove());
+  document.querySelectorAll('[aria-invalid]').forEach(e => { e.removeAttribute('aria-invalid'); const ids = (e.getAttribute('aria-describedby') || '').split(' ').filter(x => x && !x.endsWith('-err')); ids.length ? e.setAttribute('aria-describedby', ids.join(' ')) : e.removeAttribute('aria-describedby'); });
+  const box = $('#erros');
+  if (!list.length) { box.innerHTML = ''; return; }
+  for (const [id, msg] of list) {
+    const input = document.getElementById(id);
+    if (!input) continue;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), id + '-err'].filter(Boolean).join(' '));
+    input.insertAdjacentHTML('afterend', `<p class="err" id="${id}-err">${msg}</p>`);
+  }
+  box.innerHTML = `<div class="notice error" tabindex="-1"><h2>Corrija para continuar</h2><ul>${list.map(([id, m]) => `<li><a href="#${id}" data-focus="${id}">${m}</a></li>`).join('')}</ul></div>`;
+  $('.notice', box).focus();
+}
+
+function readForm() {
+  const f = new FormData($('#f-dados'));
+  const d = draft;
+  d.species = f.get('species').trim(); d.level = f.get('level').trim(); d.origin = f.get('origin');
+  d.te = f.get('te') ?? d.te; d.imprint = f.get('imprint') ?? d.imprint;
+  for (const [id] of STATS) { const n = parseNum(f.get('s-' + id)); if (Number.isNaN(n)) delete d.values[id]; else d.values[id] = n; }
+}
+
+function submitData() {
+  readForm();
+  const d = draft, errors = [];
+  if (!d.species) errors.push(['species', 'Informe a espécie']);
+  const level = parseNum(d.level);
+  if (!(Number.isInteger(level) && level > 0)) errors.push(['level', 'Informe o nível com um número inteiro']);
+  for (const [k, l] of [['te', 'A eficácia'], ['imprint', 'O imprinting']]) {
+    const input = document.getElementById(k); if (!input) continue;
+    const n = parseNum(input.value);
+    if (input.value.trim() && !(n >= 0 && n <= 100)) errors.push([k, `${l} deve ser um número de 0 a 100`]);
+  }
+  for (const [id, label] of STATS) if (!(d.values[id] >= 0)) errors.push(['s-' + id, `Informe um número em ${label.replace(' (%)', '')}`]);
+  showErrors(errors);
+  if (errors.length) return;
+  d.level = level;
+
+  // Reconhece só os exemplos: compara com o mais parecido e aponta o que difere.
+  const compare = e => [
+    ...(d.species.toLowerCase() !== e.species.toLowerCase() ? [{ id: 'species', label: 'Espécie' }] : []),
+    ...(d.level !== e.level ? [{ id: 'level', label: 'Nível total' }] : []),
+    ...(d.origin !== e.origin ? [{ id: 'origin', label: 'Origem' }] : []),
+    ...STATS.filter(([id]) => d.values[id] !== e.values[id]).map(([id]) => ({ id: 's-' + id, label: statName(id) })),
+  ];
+  const [id, wrong] = Object.keys(EXAMPLES).map(k => [k, compare(EXAMPLES[k])]).sort((a, b) => a[1].length - b[1].length)[0];
+  if (wrong.length) Object.assign(d, { outcome: 'digitacao', wrong, options: undefined, option: undefined, retried: false });
+  else applyExample(id);
+  go('/adicionar/resultado');
+}
+
+function applyExample(id) {
+  const e = structuredClone(EXAMPLES[id]);
+  Object.assign(draft, { levels: e.levels, options: e.options, option: undefined, retried: false, outcome: e.failsWith && settings.server !== 'Servidor oficial' ? e.failsWith : 'ok' });
+}
+
+function saveCreature() {
+  const f = Object.fromEntries(new FormData($('#f-salvar')));
+  Object.assign(draft, f, { name: f.name.trim() });
+  if (!draft.name) { showErrors([['name', 'Informe um nome']]); return; }
+  showErrors([]);
+  const levels = levelsNow();
+  const [top] = Object.entries(levels).sort((a, b) => wildTotal(b[1]) - wildTotal(a[1]));
+  library.unshift({ name: draft.name, species: draft.species, sex: draft.sex, level: draft.level, best: `${statName(top[0])} ${wildTotal(top[1])}` });
+  for (const s in levels) libraryBest[s] = Math.max(libraryBest[s], wildTotal(levels[s]));
+  lastSaved = draft.name; draft = null;
+  go('/adicionar/pronto');
+}
+
+// ---------- Eventos ----------
+const actions = {
+  importar: el => { draft = fromExample(el.dataset.id); applyExample(el.dataset.id); go('/adicionar/resultado'); },
+  'outro-arquivo': () => say('Neste protótipo, use um dos três arquivos da lista.') || notice('Neste protótipo, use um dos três arquivos da lista.'),
+  manual: () => { draft = newDraft(); go('/adicionar/dados'); },
+  preencher: () => { const e = fromExample('unico'); draft = { species: e.species, level: e.level, origin: e.origin, te: e.te, values: e.values }; render(false); $('#species').focus(); say('Formulário preenchido com um exemplo.'); },
+  'tentar-oficial': () => { draft.outcome = 'ok'; draft.retried = true; render(true); },
+  corrigir: () => { const id = draft.wrong[0].id; go('/adicionar/dados'); setTimeout(() => (document.getElementById(id) ?? $(`[name="${id}"]:checked`))?.focus(), 60); },
+  continuar: () => {
+    if (!pending()) return go('/adicionar/salvar');
+    $('#erros').innerHTML = '<div class="notice error" tabindex="-1"><p><strong>Escolha uma das opções abaixo para continuar.</strong></p></div>';
+    $('#erros .notice').focus();
+  },
+};
+function notice(text) {
+  const btn = $('[data-act="outro-arquivo"]');
+  if (!$('#aviso')) btn.insertAdjacentHTML('afterend', `<p id="aviso" class="hint" style="margin-top:.5rem">${text}</p>`);
+}
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act], [data-focus], #skip');
+  if (!el) return;
+  if (el.id === 'skip') { ev.preventDefault(); $('main').focus(); return; }
+  if (el.dataset.focus) { ev.preventDefault(); document.getElementById(el.dataset.focus)?.focus(); return; }
+  actions[el.dataset.act](el);
+});
+document.addEventListener('submit', ev => {
+  ev.preventDefault();
+  if (ev.target.id === 'f-dados') submitData();
+  if (ev.target.id === 'f-salvar') saveCreature();
+});
+document.addEventListener('change', ev => {
+  const { name, value, form } = ev.target;
+  if (form?.id === 'f-dados' && name === 'origin') { readForm(); $('#condicional').innerHTML = conditional(draft); }
+  if (form?.id === 'f-escolha') { draft.option = Number(value); $('#erros').innerHTML = ''; $('#saida').innerHTML = outputHtml(); say('Tabela de níveis atualizada.'); }
+  if (form?.id === 'f-config') { settings[name] = value; applySettings(); }
+});
+
+function applySettings() {
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.size = settings.size;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
+
+function render(focus) {
+  const path = location.hash.slice(1) || '/adicionar';
+  const screen = screens[path];
+  if (!screen || (screen.needsDraft && !draft?.outcome) || (path === '/adicionar/salvar' && (draft.outcome !== 'ok' || pending())) || screen.html() === null) { location.replace('#/adicionar'); return; }
+  $('#nav').innerHTML = NAV.map(([p, l]) => `<li><a href="#${p}"${path.startsWith(p) ? ' aria-current="page"' : ''}>${l}</a></li>`).join('');
+  $('main').innerHTML = `<div class="page">${screen.html()}</div>`;
+  document.title = `${screen.title} – ARK Smart Breeding (protótipo)`;
+  if (focus) { scrollTo(0, 0); $('main h1').focus(); }
+}
+addEventListener('hashchange', () => render(true));
+applySettings();
+render(false);
+</script>
+</body>
+</html>

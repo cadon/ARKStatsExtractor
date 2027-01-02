@@ -1,0 +1,106 @@
+@inherits ComponentBase
+@inject LibraryView View
+@inject Display Display
+@inject LibraryService Library
+@inject Preferences Preferences
+
+@{
+    var c = Creature;
+    var records = View.RecordsOf(c);
+    var potential = View.PotentialOf(c);
+}
+<tr data-selected="@(IsSelected || IsChecked == true ? "" : null)" data-static="@(Edits == null ? null : "")" @onclick="OpenAsync">
+    <td class="pin">
+        <div class="creature-cell">
+            @if (IsChecked is { } on)
+            {
+                <input type="checkbox" id="@("c-" + c.guid)" checked="@on" aria-label="@L["Selecionar {0}", c.name]" />
+            }
+            else
+            {
+                <CreatureIcon Sex="@c.sex" Species="c.Species" Colors="c.colors" />
+            }
+            <div>
+                @if (IsChecked == null && Edits == null)
+                {
+                    <button type="button" class="row-button" id="@("c-" + c.guid)" aria-pressed="@(OpensDialog ? null : IsSelected ? "true" : "false")" aria-haspopup="@(OpensDialog ? "dialog" : null)">@Name</button>
+                }
+                else
+                {
+                    <span class="strong any">@Name</span>
+                }
+                <p class="muted">@Display.Sex(c.sex)@(c.Status != CreatureStatus.Available ? ", " + Display.Status(c.Status).ToLower(L.Culture) : null)</p>
+            </div>
+        </div>
+    </td>
+    <td class="end">@Display.Number(c.Level)</td>
+    @foreach (var s in Display.MainStats)
+    {
+        <td class="end @(s == FocusStat || Edits != null ? "level" : "level wide-only")" @key="s">
+            @if (Edits != null && c.Species.UsesStat(s))
+            {
+                <SplitLevelInput Column="s" Label="@L["{0} de {1}", Display.Stat(s, c.Species), Name]" DescribedBy="edit-help" Value="@Edits.Of(c, s).ToString()" IsChanged="Edits.IsChanged(c, s)"
+                                 ValueChanged="text => EditAsync(s, text)" />
+            }
+            else if (c.Species.UsesStat(s))
+            {
+                <Level Value="@(c.levelsWild[s] < 0 ? -1 : Display.InheritableLevel(c, s))" Max="Library.Current.maxChartLevel" IsRecord="records.Contains(s)"
+                       Colors="Preferences.LevelColorsOf(c.Species, s)" Mutated="Display.MutationLevel(c, s)" />
+            }
+            else
+            {
+                <text>–</text>
+            }
+        </td>
+    }
+    <td class="end mid-only">@(potential == null ? "–" : potential + "%")</td>
+    <td class="end wide-only" title="@Display.StatNames(records, c.Species)">@(potential == null ? "–" : records.Length)</td>
+    @foreach (var column in Columns)
+    {
+        <td class="wide-only num" @key="column">@Extra(column)</td>
+    }
+</tr>
+
+@code {
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+    [Parameter] public string[] Columns { get; set; }
+    [Parameter] public int FocusStat { get; set; }
+    [Parameter] public bool IsSelected { get; set; }
+    /// <summary>Null: creatures cannot be checked now.</summary>
+    [Parameter] public bool? IsChecked { get; set; }
+    [Parameter] public bool OpensDialog { get; set; }
+    [Parameter] public EventCallback<Creature> OnOpen { get; set; }
+    /// <summary>Null: the levels cannot be edited now.</summary>
+    [Parameter] public LevelEdits Edits { get; set; }
+    [Parameter] public EventCallback OnEdit { get; set; }
+
+    private string Name => string.IsNullOrWhiteSpace(Creature.name) ? L["Sem nome"] : Creature.name;
+
+    private Task OpenAsync() => Edits == null ? OnOpen.InvokeAsync(Creature) : Task.CompletedTask;
+
+    private Task EditAsync(int stat, string text)
+    {
+        Edits.Set(Creature, stat, text);
+        return OnEdit.InvokeAsync();
+    }
+
+    private RenderFragment Extra(string column)
+    {
+        var c = Creature;
+        return column switch
+        {
+            "mutation" => @<text>@c.Mutations</text>,
+            "generation" => @<text>@c.generation</text>,
+            "max" => @<text>@Display.Number(c.LevelHatched + Library.Current.maxDomLevel)</text>,
+            "cooldown" => @<text>@(c.cooldownUntil > DateTime.Now ? Display.Duration(c.cooldownUntil.Value - DateTime.Now) : "–")</text>,
+            "colors" => @<Swatches Creature="c" />,
+            "owner" => @<text>@OrDash(c.owner)</text>,
+            "tribe" => @<text>@OrDash(c.tribe)</text>,
+            "server" => @<text>@OrDash(c.server)</text>,
+            "tags" => @<text>@OrDash(c.tags == null ? null : string.Join(", ", c.tags))</text>,
+            _ => @<StatusTag Status="@c.Status" />
+        };
+    }
+
+    private static string OrDash(string text) => string.IsNullOrWhiteSpace(text) ? "–" : text;
+}

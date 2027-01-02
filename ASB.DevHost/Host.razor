@@ -1,0 +1,24 @@
+@page "/{*path}"
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ARK Smart Breeding</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/ASB.UI/asb.css" />
+    <link rel="icon" href="data:," />
+</head>
+<body>
+    <ASB.UI.App @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>
+
+@code {
+    /// <summary>The pages are chosen by the router of the interface.</summary>
+    [Parameter] public string Path { get; set; }
+}

@@ -1,0 +1,137 @@
+@{
+    var servers = Preferences.Current.SavegameServers;
+}
+<div class="card">
+    <div class="card-line row row-between">
+        <div class="grow">
+            <h2 class="subtitle">@L["Savegames em servidores (FTP)"]</h2>
+            <p class="muted">@L["Baixa o savegame do Evolved direto do seu servidor e importa as criaturas."]</p>
+        </div>
+        <button type="button" class="btn btn-outline" @onclick="() => _edited = new SavegameServer()"><Icon Name="plus" />@L["Adicionar servidor"]</button>
+    </div>
+    @if (servers.Count == 0)
+    {
+        <div class="empty"><p>@L["Nenhum servidor ainda. O endereço de FTP está no painel de quem aluga o servidor."]</p></div>
+    }
+    else
+    {
+        <ul class="items">
+            @foreach (var server in servers)
+            {
+                <li @key="server">
+                    <div class="grow">
+                        <p class="strong any">@server.Name</p>
+                        <p class="muted small any" translate="no">@server.Address</p>
+                        @if (_active == server)
+                        {
+                            <Progress Label="@L["Download"]" Value="_progress" />
+                        }
+                    </div>
+                    <div class="row row-tight">
+                        @if (_active == server)
+                        {
+                            <button type="button" class="btn btn-outline" @onclick="() => _cancellation?.Cancel()">@L["Cancelar"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-outline" aria-label="@L["Importar de {0}", server.Name]" aria-disabled="@(_active != null ? "true" : null)" @onclick="() => ImportAsync(server)"><Icon Name="download" />@L["Importar"]</button>
+                            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Editar {0}", server.Name]" title="@L["Editar"]" @onclick="() => _edited = server"><Icon Name="pencil" /></button>
+                            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover {0}", server.Name]" title="@L["Remover"]" @onclick="() => Remove(server)"><Icon Name="trash-2" /></button>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+@if (_edited != null)
+{
+    <SavegameServerDialog Server="_edited" OnClose="() => _edited = null" OnSave="Save" />
+}
+@if (_asked is { } asked)
+{
+    <Dialog Id="ftp-login" Title="@L["Senha de {0}", asked.Name]" OnClose="() => _asked = null">
+        <ChildContent>
+            <ErrorForm Id="f-ftp-login" Class="stack-md" Submit="LoginAsync">
+                <TextField Id="ftp-password" Label="@L["Senha"]" IsPassword="true" @bind-Value="_password" />
+            </ErrorForm>
+        </ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _asked = null">@L["Cancelar"]</button>
+            <button type="submit" form="f-ftp-login" class="btn btn-primary">@L["Importar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private SavegameServer _edited, _asked, _active;
+    private string _password;
+    private double _progress;
+    private CancellationTokenSource _cancellation;
+
+    [Inject] private ImportActions Import { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private void Save(SavegameServer changed)
+    {
+        Preferences.Update(p =>
+        {
+            var index = p.SavegameServers.IndexOf(_edited);
+            if (index < 0) p.SavegameServers.Add(changed);
+            else p.SavegameServers[index] = changed;
+        });
+        _edited = null;
+    }
+
+    private void Remove(SavegameServer server)
+    {
+        var index = Preferences.Current.SavegameServers.IndexOf(server);
+        Preferences.Update(p => p.SavegameServers.Remove(server));
+        Toaster.ShowUndo(L["Servidor removido: {0}", server.Name], L["Desfazer: remover o servidor"], () =>
+        {
+            Preferences.Update(p => p.SavegameServers.Insert(Math.Min(index, p.SavegameServers.Count), server));
+            return Task.CompletedTask;
+        });
+    }
+
+    private Task ImportAsync(SavegameServer server)
+    {
+        if (_active != null) return Task.CompletedTask;
+        var password = string.IsNullOrEmpty(server.Password) ? null : Desktop.Unprotect(server.Password);
+        if (password != null) return ImportAsync(server, password);
+        Ask(server);
+        return Task.CompletedTask;
+    }
+
+    private void Ask(SavegameServer server) => (_asked, _password) = (server, null);
+
+    private Task<IReadOnlyList<FieldError>> LoginAsync()
+    {
+        if (string.IsNullOrEmpty(_password)) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("ftp-password", L["Informe a senha"])]);
+        var (server, password) = (_asked, _password);
+        (_asked, _password) = (null, null);
+        _ = InvokeAsync(() => ImportAsync(server, password));
+        return Task.FromResult<IReadOnlyList<FieldError>>([]);
+    }
+
+    private async Task ImportAsync(SavegameServer server, string password)
+    {
+        (_active, _progress) = (server, 0);
+        _cancellation = new CancellationTokenSource();
+        StateHasChanged();
+        try
+        {
+            var progress = new Progress<double>(p => { _progress = p; StateHasChanged(); });
+            if (!await Import.ImportSavegameAsync(server, password, progress, _cancellation.Token)) Ask(server);
+        }
+        finally
+        {
+            _active = null;
+            _cancellation.Dispose();
+            _cancellation = null;
+            StateHasChanged();
+        }
+    }
+
+    protected override void Dispose(bool disposing) => _cancellation?.Cancel();
+}

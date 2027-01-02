@@ -1,0 +1,18 @@
+@inject Display Display
+
+<Tag Tone="@Tone" Icon="@IconName">@Display.Status(Status)</Tag>
+
+@code {
+    [Parameter, EditorRequired] public CreatureStatus Status { get; set; }
+
+    private string Tone => Status switch { CreatureStatus.Available => "good", CreatureStatus.Cryopod or CreatureStatus.Obelisk => "plain", _ => "quiet" };
+
+    private string IconName => Status switch
+    {
+        CreatureStatus.Available => "check",
+        CreatureStatus.Cryopod => "snowflake",
+        CreatureStatus.Obelisk => "map-pin",
+        CreatureStatus.Dead => "skull",
+        _ => "ban"
+    };
+}

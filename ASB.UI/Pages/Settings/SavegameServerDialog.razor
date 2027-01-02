@@ -1,0 +1,58 @@
+<Dialog Id="ftp" Title="@(Server.Name == null ? L["Adicionar servidor"] : L["Editar {0}", Server.Name])" OnClose="OnClose">
+    <ChildContent>
+        <ErrorForm Id="f-ftp" Class="stack-md" Submit="SaveAsync">
+            <TextField Id="ftp-name" Label="@L["Nome"]" Hint="@L["As criaturas ficam com este nome de servidor."]" @bind-Value="_name" />
+            <TextField Id="ftp-address" Label="@L["Endereço do arquivo"]" Placeholder="ftps://example.com:21/SavedArks/TheIsland*.ark" @bind-Value="_address"
+                       Hint="@L["Com * é usado o arquivo mais novo que combina. Prefira ftps://, porque ftp:// envia a senha sem proteção."]" />
+            <TextField Id="ftp-user" Label="@L["Usuário"]" @bind-Value="_user" />
+            <TextField Id="ftp-new-password" Label="@L["Senha"]" IsPassword="true" @bind-Value="_password"
+                       Hint="@(HasPassword ? L["Deixe vazia para manter a senha salva."] : L["Vazia para digitar a cada importação. Salva, fica criptografada pelo Windows neste computador."])" />
+            @if (HasPassword)
+            {
+                <Check Id="ftp-forget" Label="@L["Esquecer a senha salva"]" @bind-Value="_forget" />
+            }
+        </ErrorForm>
+    </ChildContent>
+    <Actions>
+        <button type="button" class="btn btn-outline" @onclick="OnClose">@L["Cancelar"]</button>
+        <button type="submit" form="f-ftp" class="btn btn-primary">@L["Salvar"]</button>
+    </Actions>
+</Dialog>
+
+@code {
+    private string _name, _address, _user, _password;
+    private bool _forget;
+
+    [Parameter, EditorRequired] public SavegameServer Server { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<SavegameServer> OnSave { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private bool HasPassword => !string.IsNullOrEmpty(Server.Password);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        (_name, _address, _user) = (Server.Name, Server.Address, Server.User);
+    }
+
+    private async Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        var errors = new List<FieldError>();
+        if (string.IsNullOrWhiteSpace(_name)) errors.Add(new FieldError("ftp-name", L["Informe o nome"]));
+        var address = SavegameDownload.AddressOf(_address);
+        if (address == null) errors.Add(new FieldError("ftp-address", L["Informe o endereço de um arquivo que começa com ftps:// ou ftp://, sem usuário nem senha"]));
+        if (errors.Count > 0) return errors;
+        // a password must never be sent to another server than the one it was entered for
+        var isSameHost = SavegameDownload.AddressOf(Server.Address) is { } before && (before.Scheme, before.Host, before.Port) == (address.Scheme, address.Host, address.Port);
+        await OnSave.InvokeAsync(new SavegameServer
+        {
+            Name = _name.Trim(),
+            Address = _address.Trim(),
+            User = _user?.Trim(),
+            Password = !string.IsNullOrEmpty(_password) ? Desktop.Protect(_password) : _forget || !isSameHost ? null : Server.Password,
+            TrustedCertificate = isSameHost ? Server.TrustedCertificate : null
+        });
+        return [];
+    }
+}

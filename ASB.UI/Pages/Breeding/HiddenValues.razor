@@ -1,0 +1,23 @@
+@if (Values.Length > 1)
+{
+    <fieldset class="field details-hint">
+        <legend class="field-label">@Label</legend>
+        <div class="options">
+            @foreach (var value in Values)
+            {
+                <label class="option" @key="value"><input type="checkbox" checked="@(!Hidden.Contains(value))" @onchange="e => ChangeAsync(value, (bool)e.Value!)" />@value</label>
+            }
+        </div>
+    </fieldset>
+}
+
+@code {
+    [Parameter] public string Id { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter, EditorRequired] public string[] Values { get; set; }
+    /// <summary>Values whose creatures are not considered.</summary>
+    [Parameter, EditorRequired] public List<string> Hidden { get; set; }
+    [Parameter] public EventCallback<List<string>> Changed { get; set; }
+
+    private Task ChangeAsync(string value, bool isShown) => Changed.InvokeAsync(isShown ? Hidden.Where(v => v != value).ToList() : [.. Hidden, value]);
+}

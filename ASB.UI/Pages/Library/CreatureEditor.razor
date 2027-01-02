@@ -1,0 +1,201 @@
+@implements IDisposable
+
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeaving" ConfirmExternalNavigation="false" />
+@{
+    var f = _form;
+    var species = Creature.Species;
+    var changed = f.Fingerprint != _saved;
+}
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="card card-pad">
+        <ErrorForm Id="f-creature" Class="stack-lg" Submit="SaveAsync">
+            <section class="fields-wide" aria-label="@L["Identificação"]">
+                <div class="stack-sm">
+                    <TextField Id="name" Label="@L["Nome"]" @bind-Value="f.Name" @bind-Value:after="StateHasChanged" />
+                    @if (Names.Pattern(0) is { Length: > 0 })
+                    {
+                        <button type="button" class="btn btn-outline" @onclick="SuggestName"><Icon Name="wand-sparkles" />@L["Usar meu padrão de nome"]</button>
+                    }
+                </div>
+                @if (!species.NoGender)
+                {
+                    <SelectField Id="sex" Label="@L["Sexo"]" Options="Sexes" @bind-Value="f.Sex" @bind-Value:after="StateHasChanged" />
+                }
+                <SelectField Id="status" Label="@L["Situação"]" Options="CreatureEdit.StatusOptions(Display)" @bind-Value="f.Status" @bind-Value:after="StateHasChanged" />
+                <TextField Id="owner" Label="@L["Dono"]" List="owner-list" @bind-Value="f.Owner" @bind-Value:after="StateHasChanged" />
+                <TextField Id="tribe" Label="@L["Tribo"]" List="tribe-list" @bind-Value="f.Tribe" @bind-Value:after="StateHasChanged" />
+                <TextField Id="server" Label="@L["Servidor"]" List="server-list" @bind-Value="f.Server" @bind-Value:after="StateHasChanged" />
+                <TextField Id="tags" Label="@L["Etiquetas"]" Hint="@L["Separe com vírgulas."]" @bind-Value="f.Tags" @bind-Value:after="StateHasChanged" />
+                <TextField Id="notes" Class="full" Label="@L["Anotações"]" Rows="3" @bind-Value="f.Note" @bind-Value:after="StateHasChanged" />
+            </section>
+            <section aria-labelledby="levels-title" class="stack-md">
+                <div>
+                    <h2 id="levels-title" class="section-title">@L["Níveis"]</h2>
+                    <p class="field-hint">@L["Use -1 se um nível selvagem for desconhecido."]</p>
+                </div>
+                <table class="table table-plain level-table">
+                    <thead><tr><th scope="col">@L["Stat"]</th><th scope="col">@L["Selvagens"]</th>@if (HasMutationLevels) { <th scope="col">@L["Mutação"]</th> }<th scope="col">@L["Domados"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Display.StatOrder.Where(s => s != Stats.Torpidity && species.UsesStat(s)))
+                        {
+                            var stat = s;
+                            <tr @key="s">
+                                <th scope="row">@Display.Stat(s, species)</th>
+                                <td><LevelInput Label="@L["{0}, selvagens", Display.Stat(s, species)]" Min="-1" Value="f.Wild[stat]" ValueChanged="v => f.SetWild(stat, v)" /></td>
+                                @if (HasMutationLevels)
+                                {
+                                    <td><LevelInput Label="@L["{0}, mutação", Display.Stat(s, species)]" Value="f.Mutated[stat]" ValueChanged="v => f.SetMutated(stat, v)" /></td>
+                                }
+                                <td><LevelInput Label="@L["{0}, domados", Display.Stat(s, species)]" Value="f.Dom[stat]" ValueChanged="v => f.Dom[stat] = v" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+            <section class="stack-md" aria-labelledby="origin-title">
+                <h2 id="origin-title" class="section-title">@L["Origem e pais"]</h2>
+                <Choice Id="origin" Label="@L["Como você conseguiu a criatura?"]" Options="Origins" Value="f.Origin" ValueChanged="@((CreatureOrigin o) => f.Origin = o)" />
+                <div class="fields-wide">
+                    @if (f.Origin == CreatureOrigin.Tamed)
+                    {
+                        <NumberField Id="te" Label="@L["Eficácia da domesticação (%)"]" Max="100" Decimals="2" Value="Math.Round(Math.Max(0, f.TamingEffectiveness) * 100, 2)" ValueChanged="v => f.TamingEffectiveness = v / 100" />
+                    }
+                    @if (f.Origin == CreatureOrigin.Bred)
+                    {
+                        <NumberField Id="imprint" Label="@L["Imprinting (%)"]" Max="@(Library.Current.allowMoreThanHundredImprinting ? 1000 : 100)" Decimals="2" Value="Math.Round(f.Imprinting * 100, 2)" ValueChanged="v => f.Imprinting = v / 100" />
+                        <SelectField Id="mother" Label="@L["Mãe"]" Options="Parents(Sex.Female)" @bind-Value="f.Mother" @bind-Value:after="StateHasChanged" />
+                        <SelectField Id="father" Label="@L["Pai"]" Options="Parents(Sex.Male)" @bind-Value="f.Father" @bind-Value:after="StateHasChanged" />
+                        <NumberField Id="mut-m" Label="@L["Mutações do lado da mãe"]" Max="100000" Value="f.MutationsMaternal" ValueChanged="v => f.MutationsMaternal = (int)v" />
+                        <NumberField Id="mut-f" Label="@L["Mutações do lado do pai"]" Max="100000" Value="f.MutationsPaternal" ValueChanged="v => f.MutationsPaternal = (int)v" />
+                    }
+                </div>
+                <div class="checks">
+                    <Check Label="@L["Castrada"]" @bind-Value="f.Neutered" @bind-Value:after="StateHasChanged" />
+                    <Check Label="@L["Recebeu Mutagen"]" @bind-Value="f.Mutagen" @bind-Value:after="StateHasChanged" />
+                </div>
+            </section>
+            @if (Library.IsAsa)
+            {
+                <TraitEditor Traits="f.Traits" Changed="StateHasChanged" />
+            }
+            <NameLists />
+        </ErrorForm>
+    </div>
+    <aside aria-label="@L["Resumo da criatura"]">
+        <div class="card">
+            <div class="card-body stack">
+                <p role="status">@(changed ? L["Há alterações não salvas."] : L["Tudo salvo."])</p>
+                <div class="stack-sm">
+                    <button type="submit" form="f-creature" class="btn btn-primary btn-lg btn-full" disabled="@(!changed)">@L["Salvar alterações"]</button>
+                    @if (changed)
+                    {
+                        <button type="button" class="btn btn-outline btn-full" @onclick="Reset">@L["Voltar ao que estava"]</button>
+                    }
+                </div>
+                <div>
+                    <h2 class="strong">@L["Valores atuais"]</h2>
+                    <ul class="facts">
+                        <Fact Label="@L["Nível"]">@Display.Number(f.Level)</Fact>
+                        @foreach (var s in Display.StatOrder.Where(species.UsesStat))
+                        {
+                            <Fact @key="s" Label="@Display.Stat(s, species)">@Display.StatValue(s, ValueOf(s))</Fact>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </aside>
+</div>
+@if (_leaving != null)
+{
+    <Dialog Id="leave" Title="@L["Sair sem salvar?"]" OnClose="() => _leaving = null">
+        <ChildContent><p>@L["As alterações de {0} serão perdidas.", Creature.name]</p></ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _leaving = null">@L["Continuar editando"]</button>
+            <button type="button" class="btn btn-danger" @onclick="Leave">@L["Sair sem salvar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private CreatureForm _form;
+    private string _saved;
+    private string _leaving;
+
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+
+    [Inject] private NameSuggestionService Names { get; set; }
+    [Inject] private NavigationManager Navigation { get; set; }
+
+    private bool HasMutationLevels => Library.IsAsa || _form.Mutated.Any(l => l > 0);
+
+    private Option<Sex>[] Sexes => [new(Sex.Unknown, L["Não sei"]), new(Sex.Female, L["Fêmea"]), new(Sex.Male, L["Macho"])];
+
+    private Option<CreatureOrigin>[] Origins => [new(CreatureOrigin.Wild, L["Selvagem"]), new(CreatureOrigin.Tamed, L["Domada"]), new(CreatureOrigin.Bred, L["Criada por você"])];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Reset();
+    }
+
+    protected override void OnChange()
+    {
+        // the creature was changed somewhere else, e.g. undone
+        if (_form.Fingerprint == _saved) Reset();
+    }
+
+    private void Reset()
+    {
+        _form = CreatureForm.Of(Creature);
+        _saved = _form.Fingerprint;
+    }
+
+    private Option<Creature>[] Parents(Sex sex) => CreatureEdit.ParentOptions(L, Library, Creature.Species, sex, Creature).ToArray();
+
+    private double ValueOf(int stat) => StatValueCalculation.CalculateValue(Creature.Species, stat, _form.Wild[stat], _form.Mutated[stat], _form.Dom[stat], _form.Origin != CreatureOrigin.Wild,
+        _form.Origin == CreatureOrigin.Bred ? 1 : _form.TamingEffectiveness, _form.Origin == CreatureOrigin.Bred ? _form.Imprinting : 0);
+
+    private void SuggestName()
+    {
+        if (Names.Suggest(Creature, Creature, Names.Pattern(0)) is { } name) _form.Name = name;
+        else Toaster.ShowError(L["O padrão não gerou um nome"], L["Confira o padrão em Configurações, Nomes."]);
+    }
+
+    private Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_form.Name)) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("name", L["Informe o nome"])]);
+        var before = CreatureForm.Of(Creature);
+        Apply(_form);
+        Reset();
+        Toaster.ShowUndo(L["{0} foi atualizada", Creature.name], L["Desfazer: editar {0}", Creature.name], () =>
+        {
+            Apply(before);
+            return Task.CompletedTask;
+        });
+        return Task.FromResult<IReadOnlyList<FieldError>>([]);
+    }
+
+    private void Apply(CreatureForm form)
+    {
+        Library.Update([Creature], form.ApplyTo);
+        var (mother, father) = form.Origin == CreatureOrigin.Bred ? (form.Mother, form.Father) : (null, null);
+        if (Creature.Mother != mother || Creature.Father != father) Library.SetParents(Creature, mother, father);
+    }
+
+    private void ConfirmLeaving(LocationChangingContext context)
+    {
+        if (_form.Fingerprint == _saved) return;
+        context.PreventNavigation();
+        _leaving = context.TargetLocation;
+        StateHasChanged();
+    }
+
+    private void Leave()
+    {
+        var target = _leaving;
+        _leaving = null;
+        Reset();
+        Navigation.NavigateTo(target);
+    }
+}

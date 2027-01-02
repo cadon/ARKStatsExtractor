@@ -1,0 +1,98 @@
+@{
+    var all = Preferences.Current.LevelColors;
+}
+<div class="card card-pad stack-md">
+    <div>
+        <h2 class="subtitle">@L["Cores dos níveis"]</h2>
+        <p class="muted">@L["O fundo dos stats na Biblioteca. O número continua sendo a informação principal."]</p>
+    </div>
+    <Choice Id="level-colors" Label="@L["O que colorir"]" Options="Modes" Value="all.Count > 0" ValueChanged="@((bool scale) => UseScale(scale))" />
+    @if (all.Count > 0)
+    {
+        <div class="fields-wide">
+            <SelectField Id="colors-species" Label="@L["Espécie"]" Options="SpeciesOptions" Value="_species" ValueChanged="@((Species s) => _species = s)" />
+            <SelectField Id="colors-stat" Label="@L["Stat"]" Options="StatOptions" Value="_stat" ValueChanged="@((int? s) => _stat = s)" />
+        </div>
+        @if (all.TryGetValue(Key, out var colors))
+        {
+            <div class="fields">
+                <NumberField @key="@(Key + "from")" Id="colors-from" Label="@L["Nível mais baixo"]" Max="1000" Value="colors.From" ValueChanged="v => Change(c => c.From = (int)v)" />
+                <NumberField @key="@(Key + "to")" Id="colors-to" Label="@L["Nível mais alto"]" Min="1" Max="1000" Value="colors.To" ValueChanged="v => Change(c => c.To = (int)v)" />
+            </div>
+            <div class="stack-sm">
+                @ScaleOf("colors-main", L["Cores"], colors.Low, colors.High, (c, v) => c.Low = v, (c, v) => c.High = v, colors, 0, false)
+                <Check Id="colors-odd" Label="@L["Outras cores para níveis ímpares"]" Value="colors.HasOdd" ValueChanged="v => Change(c => c.HasOdd = v)" />
+                @if (colors.HasOdd)
+                {
+                    @ScaleOf("colors-odd", L["Níveis ímpares"], colors.OddLow, colors.OddHigh, (c, v) => c.OddLow = v, (c, v) => c.OddHigh = v, colors, 1, false)
+                }
+                <Check Id="colors-mutated" Label="@L["Outras cores para níveis com mutações"]" Value="colors.HasMutated" ValueChanged="v => Change(c => c.HasMutated = v)" />
+                @if (colors.HasMutated)
+                {
+                    @ScaleOf("colors-mutated", L["Níveis com mutações"], colors.MutatedLow, colors.MutatedHigh, (c, v) => c.MutatedLow = v, (c, v) => c.MutatedHigh = v, colors, 0, true)
+                }
+            </div>
+            @if (Key != GeneralKey)
+            {
+                <div><button type="button" class="btn btn-ghost" @onclick="() => Preferences.Update(p => p.LevelColors.Remove(Key))"><Icon Name="undo-2" />@L["Usar as cores gerais aqui"]</button></div>
+            }
+        }
+        else
+        {
+            <p class="muted">@L["Aqui valem as cores gerais."]</p>
+            <div><button type="button" class="btn btn-outline" @onclick="() => Preferences.Update(p => p.LevelColors[Key] = Current.Copy())"><Icon Name="palette" />@L["Usar cores próprias"]</button></div>
+        }
+    }
+</div>
+
+@code {
+    private const int Samples = 6;
+    private static readonly string GeneralKey = LevelColors.KeyOf(null, null);
+
+    private Species _species;
+    private int? _stat;
+
+    private string Key => LevelColors.KeyOf(_species, _stat);
+
+    /// <summary>
+    /// The colors that are used if there are none for exactly this choice.
+    /// </summary>
+    private LevelColors Current
+    {
+        get
+        {
+            var all = Preferences.Current.LevelColors;
+            return new[] { LevelColors.KeyOf(_species, null), LevelColors.KeyOf(null, _stat), GeneralKey }.Select(k => all.GetValueOrDefault(k)).FirstOrDefault(c => c != null) ?? new LevelColors();
+        }
+    }
+
+    private Option<bool>[] Modes => [new(false, L["Só os níveis altos"]), new(true, L["Todos, em uma escala de cores"])];
+
+    private Option<Species>[] SpeciesOptions => Library.Creatures.Select(c => c.Species).Distinct().OrderBy(s => s.DescriptiveName).Select(s => new Option<Species>(s, Display.Species(s))).Prepend(new Option<Species>(null, L["Todas as espécies"])).ToArray();
+
+    private Option<int?>[] StatOptions => Display.MainStats.Select(s => new Option<int?>(s, Display.Stat(s, _species))).Prepend(new Option<int?>(null, L["Todos os stats"])).ToArray();
+
+    private void UseScale(bool scale) => Preferences.Update(p =>
+    {
+        p.LevelColors.Clear();
+        if (scale) p.LevelColors[GeneralKey] = new LevelColors { To = Library.Current.maxChartLevel };
+        (_species, _stat) = (null, null);
+    });
+
+    private void Change(Action<LevelColors> change) => Preferences.Update(p => change(p.LevelColors[Key]));
+
+    private RenderFragment ScaleOf(string id, string label, string low, string high, Action<LevelColors, string> setLow, Action<LevelColors, string> setHigh, LevelColors colors, int parity, bool mutated) =>
+        @<div class="row" role="group" aria-label="@label">
+            <input type="color" class="color-input" id="@(id + "-low")" value="@low" aria-label="@L["{0}, nível mais baixo", label]" title="@L["Nível mais baixo"]" @onchange="e => Change(c => setLow(c, e.Value?.ToString()))" />
+            <div class="scale" aria-hidden="true">
+                @for (var i = 0; i < Samples; i++)
+                {
+                    // even or odd levels between both ends
+                    var level = colors.From + (colors.To - colors.From) * i / (Samples - 1);
+                    level += parity == 1 && level % 2 == 0 ? 1 : parity == 0 && level % 2 == 1 ? -1 : 0;
+                    <Level Value="Math.Max(0, level)" Colors="colors" IsMutated="mutated" />
+                }
+            </div>
+            <input type="color" class="color-input" id="@(id + "-high")" value="@high" aria-label="@L["{0}, nível mais alto", label]" title="@L["Nível mais alto"]" @onchange="e => Change(c => setHigh(c, e.Value?.ToString()))" />
+        </div>;
+}

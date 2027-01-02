@@ -1,0 +1,83 @@
+@{
+    var token = Preferences.Current.ExportGunToken;
+}
+<div class="card card-pad stack" id="export-gun">
+    <div>
+        <h2 class="subtitle">@L["Receber do jogo ao vivo"]</h2>
+        <p class="muted">@L["Com o mod Export Gun no Survival Ascended, uma criatura aparece aqui quando você aponta para ela, com os níveis de mutação de cada stat. Os dados passam por um servidor do projeto original, identificados só por um código."]</p>
+    </div>
+    <div role="status">
+        @switch (Connection.State)
+        {
+            case ExportGunState.Connected:
+                <Tag Tone="good" Icon="circle-check">@L["Conectado"]</Tag>
+                break;
+            case ExportGunState.Connecting:
+                <Tag Icon="refresh-cw">@L["Conectando…"]</Tag>
+                break;
+            case ExportGunState.Reconnecting:
+                <Tag Tone="warn" Icon="refresh-cw">@L["Sem conexão, tentando de novo…"]</Tag>
+                break;
+            case ExportGunState.Replaced:
+                <AlertBox Tone="warn">@L["Outro programa está usando o mesmo código. Feche-o ou crie outro código."]</AlertBox>
+                break;
+            case ExportGunState.Failed:
+                <AlertBox Tone="bad">@L["Não foi possível conectar. Tente de novo mais tarde."]@if (Connection.Problem != null) { <span class="block-text small" lang="en">@Connection.Problem</span> }</AlertBox>
+                break;
+        }
+    </div>
+    @if (Connection.IsActive && token != null)
+    {
+        <div>
+            <p class="strong">@L["Código para digitar no mod"]</p>
+            <p class="title num" translate="no">@(Preferences.Current.StreamerMode ? "••••-••••-••••" : token)</p>
+        </div>
+    }
+    <div class="row">
+        @if (Connection.IsActive)
+        {
+            <button type="button" class="btn btn-outline" @onclick="CopyToken"><Icon Name="copy" />@L["Copiar código"]</button>
+            <button type="button" class="btn btn-outline" @onclick="TestAsync" aria-disabled="@(Connection.State != ExportGunState.Connected ? "true" : null)"><Icon Name="play" />@L["Testar"]</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => Receiver.Connect(true)"><Icon Name="refresh-cw" />@L["Criar outro código"]</button>
+            <button type="button" class="btn btn-ghost" @onclick="Connection.Stop">@L["Desconectar"]</button>
+        }
+        else
+        {
+            <button type="button" class="btn btn-primary" @onclick="() => Receiver.Connect()">@L["Conectar"]</button>
+        }
+        <button type="button" class="btn btn-ghost" @onclick="() => Desktop.OpenWebsite(ExportGunConnection.ModPage)"><Icon Name="external-link" />@L["Página do mod"]</button>
+    </div>
+    <div class="checks">
+        <Check Id="gun-start" Label="@L["Conectar ao abrir o aplicativo"]" Value="Preferences.Current.ExportGunConnectAtStart" ValueChanged="v => Preferences.Update(p => p.ExportGunConnectAtStart = v)" />
+        <Check Id="streamer" Label="@L["Modo de transmissão"]" Hint="@L["Esconde o código na tela. Quem o conhece pode enviar criaturas para você."]" Value="Preferences.Current.StreamerMode" ValueChanged="v => Preferences.Update(p => p.StreamerMode = v)" />
+    </div>
+</div>
+
+@code {
+    [Inject] private ExportGunConnection Connection { get; set; }
+    [Inject] private ExportGunReceiver Receiver { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Connection.Changed += OnConnectionChanged;
+    }
+
+    private void OnConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void CopyToken()
+    {
+        Desktop.SetClipboard(new ClipboardContent(Preferences.Current.ExportGunToken));
+        Toaster.Show(L["Código copiado"], L["No jogo, abra a configuração do mod Export Gun e cole."]);
+    }
+
+    private async Task TestAsync()
+    {
+        if (Connection.State != ExportGunState.Connected) return;
+        var species = Library.Creatures.FirstOrDefault()?.Species ?? Values.V.Species.First(s => s.IsDomesticable);
+        if (!await Connection.SendTestAsync(Preferences.Current.ExportGunToken, DummyCreatures.CreateCreature(species))) Toaster.ShowError(L["O teste não foi enviado"], L["Verifique a conexão com a internet e tente de novo."]);
+    }
+
+    protected override void Dispose(bool disposing) => Connection.Changed -= OnConnectionChanged;
+}

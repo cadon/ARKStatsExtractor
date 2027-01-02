@@ -1,0 +1,12 @@
+<button type="button" id="@(Id + "-button")" class="btn @ButtonClass" popovertarget="@Id" aria-label="@ButtonLabel">@Button</button>
+<div id="@Id" popover="auto" class="popover @(IsMenu ? "popover-menu" : null)" role="group" aria-labelledby="@(Id + "-button")">@ChildContent</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; }
+    [Parameter] public string ButtonClass { get; set; } = "btn-outline";
+    [Parameter] public string ButtonLabel { get; set; }
+    /// <summary>Contains only actions.</summary>
+    [Parameter] public bool IsMenu { get; set; }
+    [Parameter] public RenderFragment Button { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

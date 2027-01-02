@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 using ARKBreedingStats.Library;
 using ARKBreedingStats.mods;
 using System.IO;
-using System.Windows.Documents;
 
 namespace ARKBreedingStats.species
 {

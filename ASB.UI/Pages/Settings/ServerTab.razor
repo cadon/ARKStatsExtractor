@@ -1,0 +1,214 @@
+@{
+    var c = Library.Current;
+    var m = c.serverMultipliers;
+}
+<div class="card card-pad stack">
+    <div>
+        <h2 class="subtitle">@L["Preencher de uma vez"]</h2>
+        <p class="muted">@L["Use os arquivos Game.ini e GameUserSettings.ini do servidor, um arquivo de servidor do mod Export Gun ou uma configuração oficial."]</p>
+    </div>
+    <div class="row row-end">
+        <button type="button" class="btn btn-primary" @onclick="PickAsync"><Icon Name="file-up" />@L["Escolher arquivos"]</button>
+        <button type="button" class="btn btn-outline" @onclick="Paste"><Icon Name="clipboard-paste" />@L["Colar configuração"]</button>
+        <SelectField Id="preset" Label="@L["Configuração pronta"]" Options="Presets" @bind-Value="_preset" />
+        <button type="button" class="btn btn-outline" @onclick="UsePreset">@L["Aplicar"]</button>
+        <button type="button" class="btn btn-ghost push" @onclick="CopySettings"><Icon Name="copy" />@L["Copiar a minha"]</button>
+    </div>
+    <div class="row row-end">
+        <TextField Id="settings-address" Class="grow max" Label="@L["Endereço da configuração"]" Value="@c.ServerSettingsUriSource" ValueChanged="UseAddress" />
+        <button type="button" class="btn btn-outline" aria-disabled="@(_loading ? "true" : null)" @onclick="LoadAsync"><Icon Name="download" />@(_loading ? L["Carregando…"] : L["Carregar"])</button>
+    </div>
+    <p class="field-hint">@L["Se quem administra o servidor publica o arquivo na internet. Fica salvo na biblioteca."]</p>
+</div>
+<div class="card card-pad stack">
+    <h2 class="subtitle">@L["Níveis"]</h2>
+    <div class="fields">
+        <NumberField Id="max-wild" Label="@L["Nível selvagem máximo"]" Hint="@L["150 nos servidores oficiais, sem contar Tek e outras exceções."]" Min="1" Max="10000" Value="c.maxWildLevel" ValueChanged="v => Update(l => l.maxWildLevel = (int)v)" />
+        <NumberField Id="max-dom" Label="@L["Níveis depois de domar"]" Hint="@L["Quantos pontos uma criatura pode receber."]" Max="1000" Value="c.maxDomLevel" ValueChanged="v => Update(l => l.maxDomLevel = (int)v)" />
+        <NumberField Id="max-server" Label="@L["Nível em que a criatura é apagada"]" Hint="@L["450 no Evolved oficial. 0 se não há limite."]" Max="100000" Value="c.maxServerLevel" ValueChanged="v => Update(l => l.maxServerLevel = (int)v)" />
+    </div>
+    <div class="checks">
+        <Check Id="single" Label="@L["Configuração de um jogador"]" Hint="@L["A opção “Single Player Settings” do jogo."]" Value="m.SinglePlayerSettings" ValueChanged="v => Update(l => l.serverMultipliers.SinglePlayerSettings = v)" />
+        @if (Library.IsAsa)
+        {
+            <Check Id="speed" Label="@L["Permite subir velocidade"]" Value="m.AllowSpeedLeveling" ValueChanged="v => Update(l => l.serverMultipliers.AllowSpeedLeveling = v)" />
+        }
+        <Check Id="flyer" Label="@L["Permite subir velocidade de voadores"]" Value="m.AllowFlyerSpeedLeveling" ValueChanged="v => Update(l => l.serverMultipliers.AllowFlyerSpeedLeveling = v)" />
+        <Check Id="atlas" Label="@L["Configuração Atlas"]" Hint="@L["Mais vida, peso e dano por nível, como nos servidores Atlas."]" Value="m.AtlasSettings" ValueChanged="v => Update(l => l.serverMultipliers.AtlasSettings = v)" />
+        <Check Id="hyper" Label="@L["Permite imprinting acima de 100%"]" Value="c.allowMoreThanHundredImprinting" ValueChanged="v => Update(l => l.allowMoreThanHundredImprinting = v)" />
+        <Check Id="steps" Label="@L["Níveis selvagens de 5 em 5"]" Hint="@L["Com dificuldade 5. Ajuda a escolher entre combinações."]" Value="c.considerWildLevelSteps" ValueChanged="v => Update(l => (l.considerWildLevelSteps, l.wildLevelStep) = (v, l.wildLevelStep < 2 ? 5 : l.wildLevelStep))" />
+    </div>
+</div>
+<div class="card">
+    <div class="card-line row row-between">
+        <h2 class="subtitle">@L["Domesticação e criação"]</h2>
+        <Check Id="event" Label="@L["Usar a coluna Evento agora"]" Value="Library.EventMultipliers" ValueChanged="UseEvent" />
+    </div>
+    @if (Library.IsAsa)
+    {
+        <div class="card-line row row-end">
+            <SelectField Id="official-event" Label="@L["Evento atual dos servidores"]" Options="OfficialEvents" @bind-Value="_event" />
+            <button type="button" class="btn btn-outline" aria-disabled="@(_loading ? "true" : null)" @onclick="LoadEventAsync"><Icon Name="download" />@L["Preencher a coluna Evento"]</button>
+        </div>
+    }
+    <div class="box">
+        <table class="table level-table">
+            <thead><tr><th scope="col">@L["Configuração"]</th><th scope="col">@L["Normal"]</th><th scope="col">@L["Evento"]</th></tr></thead>
+            <tbody>
+                @foreach (var (name, get, set) in ServerSettingsService.Multipliers)
+                {
+                    <tr @key="name">
+                        <th scope="row">@Label(name)<span class="muted small block-text" translate="no">@name</span></th>
+                        <td><DecimalInput Label="@L["{0}, normal", Label(name)]" Value="get(m)" ValueChanged="v => Update(l => set(l.serverMultipliers, v))" /></td>
+                        <td><DecimalInput Label="@L["{0}, em evento", Label(name)]" Value="get(c.serverMultipliersEvents ?? m)" ValueChanged="v => Update(l => set(l.serverMultipliersEvents ??= l.serverMultipliers.Copy(false), v))" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+<details class="card card-foot">
+    <summary>@L["Multiplicadores de cada stat"]</summary>
+    <div class="stack-md">
+        <p class="field-hint">@L["Mude só se o servidor mudou. Se estiverem errados, os níveis não são encontrados."]</p>
+        <div class="scroll-x" role="region" aria-label="@L["Multiplicadores de cada stat"]" tabindex="0">
+            <table class="table table-plain level-table">
+                <thead><tr><th scope="col">@L["Stat"]</th>@foreach (var (_, label) in StatColumns) { <th scope="col" @key="label">@label</th> }</tr></thead>
+                <tbody>
+                    @foreach (var s in Display.StatOrder)
+                    {
+                        <tr @key="s">
+                            <th scope="row">@Display.Stat(s)</th>
+                            @foreach (var (index, label) in StatColumns)
+                            {
+                                <td @key="index"><DecimalInput Label="@($"{Display.Stat(s)}, {label}")" Value="m.statMultipliers[s][index]" ValueChanged="v => Update(l => l.serverMultipliers.statMultipliers[s][index] = v)" /></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+
+@code {
+    private string _preset = ServerMultipliersPresets.Official;
+
+    [Inject] private ServerSettingsService Server { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+    [Inject] private ServerSettingsDownload Download { get; set; }
+
+    private bool _loading;
+    private Uri _event = ServerSettingsDownload.OfficialEvents[0].address;
+
+    private Option<Uri>[] OfficialEvents => ServerSettingsDownload.OfficialEvents.Select((e, i) => new Option<Uri>(e.address, i == 0 ? L["Oficial"] : e.name)).ToArray();
+
+    private void UseAddress(string address) => Library.Update(l => l.ServerSettingsUriSource = string.IsNullOrWhiteSpace(address) ? null : address.Trim());
+
+    private async Task LoadAsync()
+    {
+        if (ServerSettingsDownload.AddressOf(Library.Current.ServerSettingsUriSource) is not { } address)
+        {
+            Toaster.ShowError(L["O endereço não é válido."], L["Ele começa com https://"]);
+            await Browser.FocusAsync("#settings-address");
+        }
+        else if (await LoadAsync(address) is { } text) Replace(() => Server.Read(text));
+    }
+
+    private async Task LoadEventAsync()
+    {
+        if (await LoadAsync(_event) is not { } text) return;
+        var before = Library.Current.serverMultipliersEvents?.Copy(true);
+        var found = Server.ReadEvent(text);
+        if (found == 0) Toaster.ShowError(L["Nenhuma configuração foi encontrada"]);
+        else Toaster.ShowUndo(L["Coluna Evento preenchida"], L["Desfazer: preencher a coluna Evento"], () => { Update(l => l.serverMultipliersEvents = before); return Task.CompletedTask; },
+            Library.EventMultipliers ? null : L["Marque “Usar a coluna Evento agora” enquanto o evento durar."]);
+    }
+
+    private async Task<string> LoadAsync(Uri address)
+    {
+        if (_loading) return null;
+        _loading = true;
+        try
+        {
+            var text = await Download.LoadAsync(address);
+            if (text == null) Toaster.ShowError(L["A configuração não foi lida"], L["Verifique o endereço e a conexão com a internet."]);
+            return text;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Option<string>[] Presets => Values.V.serverMultipliersPresets.PresetNameList.Where(n => n != ServerMultipliersPresets.Singleplayer).Select(n => new Option<string>(n, n == ServerMultipliersPresets.Official ? L["Oficial"] : n)).ToArray();
+
+    private (int index, string label)[] StatColumns =>
+        [(ServerMultipliers.IndexTamingAdd, L["Domar, soma"]), (ServerMultipliers.IndexTamingMult, L["Domar, afinidade"]), (ServerMultipliers.IndexLevelDom, L["Nível domado"]), (ServerMultipliers.IndexLevelWild, L["Nível selvagem"])];
+
+    private string Label(string name) => name switch
+    {
+        "TamingSpeedMultiplier" => L["Velocidade para domar"],
+        "DinoCharacterFoodDrainMultiplier" => L["Fome de todas as criaturas"],
+        "WildDinoCharacterFoodDrainMultiplier" => L["Fome das selvagens"],
+        "TamedDinoCharacterFoodDrainMultiplier" => L["Fome das domadas"],
+        "WildDinoTorporDrainMultiplier" => L["Perda de torpor das selvagens"],
+        "MatingSpeedMultiplier" => L["Velocidade do acasalamento"],
+        "MatingIntervalMultiplier" => L["Espera entre acasalamentos"],
+        "EggHatchSpeedMultiplier" => L["Velocidade da incubação"],
+        "BabyMatureSpeedMultiplier" => L["Velocidade do crescimento"],
+        "BabyFoodConsumptionSpeedMultiplier" => L["Fome dos filhotes"],
+        "BabyCuddleIntervalMultiplier" => L["Intervalo entre cuidados"],
+        "BabyImprintAmountMultiplier" => L["Imprinting por cuidado"],
+        "BabyImprintingStatScaleMultiplier" => L["Efeito do imprinting nos stats"],
+        _ => name
+    };
+
+    private void Update(Action<CreatureCollection> change) => Library.UpdateServer(change);
+
+    private void UseEvent(bool use)
+    {
+        if (use && Library.Current.serverMultipliersEvents == null) Update(l => l.serverMultipliersEvents = l.serverMultipliers.Copy(false));
+        Library.UseEventMultipliers(use);
+    }
+
+    private async Task PickAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Escolher a configuração do servidor"], true, new FileType(L["Configuração do servidor"], "ini", "txt", "sav", "json"));
+        if (paths.Count > 0) Replace(() => Server.Read(paths));
+    }
+
+    private void Paste() => Replace(() => Server.Read(Desktop.GetClipboard()?.Text ?? string.Empty));
+
+    private void UsePreset() => Replace(() =>
+    {
+        Server.UsePreset(_preset);
+        return ServerSettingsService.Multipliers.Count;
+    });
+
+    /// <summary>
+    /// Replaces many settings at once, so it can be undone.
+    /// </summary>
+    private void Replace(Func<int> read)
+    {
+        var before = Server.Write();
+        int found;
+        try
+        {
+            found = read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toaster.ShowError(L["A configuração não foi lida"], L["Feche outros programas que usam o arquivo e tente de novo."]);
+            return;
+        }
+        if (found == 0) Toaster.ShowError(L["Nenhuma configuração foi encontrada"], L["Escolha o Game.ini e o GameUserSettings.ini do servidor."]);
+        else Toaster.ShowUndo(L["Configuração do servidor aplicada"], L["Desfazer: mudar o servidor"], () => { Server.Read(before); return Task.CompletedTask; });
+    }
+
+    private void CopySettings()
+    {
+        Desktop.SetClipboard(new ClipboardContent(Server.Write()));
+        Toaster.Show(L["Configuração copiada"], L["Outra pessoa pode usar “Colar configuração”, aqui ou no aplicativo original."]);
+    }
+}

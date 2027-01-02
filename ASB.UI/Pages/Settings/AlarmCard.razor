@@ -1,0 +1,48 @@
+@{
+    var p = Preferences.Current;
+}
+<div class="card card-pad stack-md max">
+    <h2 class="subtitle">@L["Avisos de timers, nascimentos e crescimento"]</h2>
+    <NumberField Id="alarm-before" Label="@L["Avisar também antes do fim (min)"]" Hint="@L["0 para avisar só no fim."]" Max="600" Value="p.AlarmMinutesBefore" ValueChanged="v => Preferences.Update(x => x.AlarmMinutesBefore = (int)v)" />
+    <Check Id="sound" Label="@L["Tocar um som"]" Value="p.TimerSound" ValueChanged="v => Preferences.Update(x => x.TimerSound = v)" />
+    @if (p.TimerSound)
+    {
+        <ul class="items flush">
+            @foreach (var (kind, label) in Kinds)
+            {
+                var file = p.AlarmSounds.GetValueOrDefault(kind);
+                <li @key="kind">
+                    <div class="grow"><p class="strong">@label</p><p class="muted small any">@(file == null ? L["Som do aplicativo"] : Path.GetFileName(file))</p></div>
+                    <div class="row row-tight">
+                        <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Ouvir: {0}", label]" title="@L["Ouvir"]" @onclick="() => PlayAsync(kind)"><Icon Name="play" /></button>
+                        @if (file != null)
+                        {
+                            <button type="button" class="btn btn-ghost" aria-label="@L["Voltar ao som do aplicativo: {0}", label]" @onclick="() => Preferences.Update(x => x.AlarmSounds.Remove(kind))"><Icon Name="undo-2" />@L["Voltar ao padrão"]</button>
+                        }
+                        <button type="button" class="btn btn-outline" aria-label="@L["Escolher o som: {0}", label]" @onclick="() => ChooseAsync(kind)">@L["Escolher"]</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Inject] private TimerAlarm Alarm { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private (AlarmKind kind, string label)[] Kinds => [(AlarmKind.Timer, L["Timer encerrado"]), (AlarmKind.Birth, L["Filhote pode nascer"]), (AlarmKind.Adult, L["Filhote ficou adulto"])];
+
+    private async Task ChooseAsync(AlarmKind kind)
+    {
+        var paths = await Desktop.PickFilesAsync(L["Escolher um som"], false, new FileType(L["Sons"], "wav", "mp3", "ogg", "flac"));
+        if (paths.Count == 0) return;
+        Preferences.Update(p => p.AlarmSounds[kind] = paths[0]);
+        await PlayAsync(kind);
+    }
+
+    private async Task PlayAsync(AlarmKind kind)
+    {
+        if (!await Alarm.PlayAsync(kind)) Toaster.ShowError(L["O arquivo não pode ser tocado"], L["Use um arquivo .wav, .mp3, .ogg ou .flac de até 10 MB. Até lá, o som do aplicativo é usado."]);
+    }
+}

@@ -1,0 +1,169 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject LibraryService Library
+@inject ServerSettingsService Server
+@inject PreferencesStore Preferences
+@inject AppState State
+@inject Browser Browser
+@inject Startup Startup
+@inject NavigationManager Navigation
+
+@if (!Startup.IsReady)
+{
+    <p class="page" role="status">@L["Abrindo a biblioteca…"]</p>
+    return;
+}
+<a href="#conteudo" class="skip" @onclick="SkipAsync" @onclick:preventDefault>@L["Ir para o conteúdo"]</a>
+<div class="app" data-collapsed="@(Preferences.Current.SidebarCollapsed ? "" : null)" data-menu-open="@(_menuOpen ? "" : null)">
+    <nav class="sidebar" id="menu" aria-label="@L["Principal"]">
+        <div class="sidebar-head" translate="no">
+            <span class="logo" aria-hidden="true"><Icon Name="dna" Large="true" /></span>
+            <span class="sidebar-name">ARK Smart Breeding</span>
+        </div>
+        <ul class="nav">
+            @foreach (var (path, label, icon) in Areas)
+            {
+                <li @key="path">
+                    <a href="@path" aria-current="@(IsCurrent(path) ? "page" : null)" title="@(Preferences.Current.SidebarCollapsed ? label : null)" @onclick="() => _menuOpen = false">
+                        <Icon Name="@icon" /><span>@label</span>
+                        @if (path == "biblioteca")
+                        {
+                            <span class="count" aria-hidden="true">@Library.Creatures.Count.ToString("N0", L.Culture)</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+        <div class="sidebar-foot"><SaveIndicator /></div>
+    </nav>
+    <main class="content" id="conteudo" tabindex="-1">
+        <header class="topbar">
+            <button type="button" class="btn btn-ghost btn-icon menu-button" aria-label="@L["Abrir o menu"]" aria-expanded="@(_menuOpen ? "true" : "false")" aria-controls="menu" @onclick="ToggleMenuAsync"><Icon Name="panel-left" /></button>
+            <button type="button" class="btn btn-ghost btn-icon collapse-button" aria-label="@L["Mostrar os nomes no menu"]" aria-pressed="@(Preferences.Current.SidebarCollapsed ? "false" : "true")" @onclick="() => Preferences.Update(p => p.SidebarCollapsed = !p.SidebarCollapsed)"><Icon Name="panel-left" /></button>
+            <form role="search" class="search" @onsubmit="@(() => State.Go("/biblioteca"))" @onsubmit:preventDefault>
+                <Icon Name="search" />
+                <input id="busca" class="input" type="search" autocomplete="off" spellcheck="false" aria-label="@L["Buscar na biblioteca por nome, espécie, dono, tribo ou etiqueta"]"
+                       placeholder="@L["Buscar na biblioteca…"]" value="@State.Query" @oninput="SearchAsync" />
+            </form>
+            <div class="row row-tight push">
+                <a class="btn btn-ghost muted only-wide" href="configuracoes" title="@L["Biblioteca: {0}", Library.Name]"><span class="sr-only">@L["Alterar jogo ou servidor:"] </span>@(Library.IsAsa ? "Ascended" : "Evolved"), @(Server.IsOfficial ? L["servidor oficial"] : L["servidor personalizado"])</a>
+                <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Alternar tema claro e escuro"]" @onclick="ToggleThemeAsync"><Icon Name="@(_dark ? "moon" : "sun")" Large="true" /></button>
+            </div>
+        </header>
+        <div class="page">
+            <LibraryProblems />
+            <PageErrors>@Body</PageErrors>
+        </div>
+    </main>
+</div>
+<ToastHost />
+<LossDialog />
+@if (State.Question is { } question)
+{
+    <Dialog Id="question" Title="@question.Title" OnClose="() => State.AnswerAsync(false)">
+        <ChildContent><p class="muted any">@question.Text</p></ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => State.AnswerAsync(false)">@L["Cancelar"]</button>
+            <button type="button" class="btn btn-primary" @onclick="() => State.AnswerAsync(true)">@question.Answer</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private DotNetObjectReference<MainLayout> _reference;
+    private bool _menuOpen;
+    private bool _dark;
+    private int _searches;
+
+    private (string path, string label, string icon)[] Areas =>
+    [
+        ("adicionar", L["Adicionar"], "plus"),
+        ("biblioteca", L["Biblioteca"], "library"),
+        ("breeding", L["Breeding"], "heart-handshake"),
+        ("acompanhamento", L["Acompanhamento"], "clock"),
+        ("configuracoes", L["Configurações"], "settings")
+    ];
+
+    private bool IsCurrent(string path)
+    {
+        var current = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        // the tools are opened from the settings
+        if (current.StartsWith("ferramentas/", StringComparison.Ordinal)) return path == "configuracoes";
+        return current == path || current.StartsWith(path + "/", StringComparison.Ordinal);
+    }
+
+    protected override void OnInitialized()
+    {
+        Library.Changed += Refresh;
+        State.Changed += Refresh;
+        Preferences.Changed += ApplyPreferences;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _reference = DotNetObjectReference.Create(this);
+        L.Use(Preferences.Current.Language);
+        await ShowAppearanceAsync();
+        await Browser.StartAsync(_reference);
+        await Startup.RunAsync();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnWidthChanged(bool wide, bool roomy) => State.SetWidth(wide, roomy);
+
+    [JSInvokable]
+    public Task OnFilesDropped(string[] names, byte[][] contents) => InvokeAsync(() => Startup.Import.OpenDroppedAsync(names, contents));
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    private void OnLocationChanged(object sender, LocationChangedEventArgs e) => Refresh();
+
+    private void ApplyPreferences() => _ = InvokeAsync(async () =>
+    {
+        L.Use(Preferences.Current.Language);
+        await ShowAppearanceAsync();
+        State.Refresh();
+    });
+
+    private async Task ShowAppearanceAsync()
+    {
+        var p = Preferences.Current;
+        await Browser.SetAppearanceAsync(p.Theme.ToString(), p.TextSize.ToString(), p.Accent.ToString(), L.Language);
+        _dark = await Browser.IsDarkAsync();
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        var dark = await Browser.IsDarkAsync();
+        Preferences.Update(p => p.Theme = dark ? Theme.Light : Theme.Dark);
+    }
+
+    private async Task ToggleMenuAsync()
+    {
+        _menuOpen = !_menuOpen;
+        if (_menuOpen) await Browser.FocusAsync(".nav a[aria-current]", ".nav a");
+    }
+
+    private async Task SkipAsync() => await Browser.FocusAsync("#conteudo");
+
+    /// <summary>
+    /// Waits for a pause while typing, because large libraries need some time to be filtered.
+    /// </summary>
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        var search = ++_searches;
+        await Task.Delay(150);
+        if (search == _searches) State.Search(e.Value?.ToString());
+    }
+
+    public void Dispose()
+    {
+        Library.Changed -= Refresh;
+        State.Changed -= Refresh;
+        Preferences.Changed -= ApplyPreferences;
+        Navigation.LocationChanged -= OnLocationChanged;
+        _reference?.Dispose();
+    }
+}

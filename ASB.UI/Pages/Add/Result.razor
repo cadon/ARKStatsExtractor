@@ -1,0 +1,213 @@
+@page "/adicionar/resultado"
+
+@if (Flow.Draft is not { } d)
+{
+    <NoCreature />
+    return;
+}
+@if (!Flow.IsReadable)
+{
+    <Failure />
+    return;
+}
+@{
+    var rows = StatComparison.Of(Display, Library, d);
+    var records = rows.Where(r => r.State == CompareState.Above).ToArray();
+    var hasMutations = Library.IsAsa && d.Origin == CreatureOrigin.Bred || rows.Any(r => r.Mutated > 0);
+    var pending = Flow.NeedsChoice;
+}
+<PageHead Title="@(pending ? L["Quantos pontos você colocou depois de domar?"] : L["Encontramos os níveis de {0}", Flow.Title])"
+          Lead="@(pending ? L["Mais de um resultado dá os mesmos valores. Escolha o que você lembra."] : Flow.AppliedFix != ExtractionFix.None ? FixTexts.Applied(L, Flow.AppliedFix) : Summary.Describe(L, Display, d))" />
+<StatCards Items="Cards(rows, records, d, pending)" />
+<FlowLayout Step="2" IsFlush="true" AsideFirst="!pending">
+    <Aside>
+        <Summary>
+            @if (pending)
+            {
+                <AlertBox Tone="warn">@L["Falta uma escolha antes de salvar."]</AlertBox>
+            }
+            else if (d.Existing != null)
+            {
+                <AlertBox Tone="info">@L["{0} já está na biblioteca. Ao salvar, os dados dela são atualizados.", d.Existing.name]</AlertBox>
+            }
+            else if (records.Length > 0)
+            {
+                <p>@L["Supera os {0} da sua biblioteca em", d.Species.DescriptiveName] <strong>@L.List(records.Select(r => r.Name))</strong>.</p>
+            }
+            @if (d.Outcome is { IsConsistent: false } && !pending)
+            {
+                <AlertBox Tone="warn">@L["A soma dos níveis não bate com o nível total. Confira os dados."]</AlertBox>
+            }
+            <div class="stack-sm">
+                <button type="button" class="btn btn-primary btn-lg btn-full" @onclick="ContinueAsync">@L["Continuar"]</button>
+                @if (Flow.CanCorrectValues)
+                {
+                    <a class="btn btn-outline btn-full" href="adicionar/dados">@L["Corrigir dados"]</a>
+                }
+            </div>
+            <Budget Draft="d" />
+        </Summary>
+    </Aside>
+    <ChildContent>
+        @if (d.Outcome is { HasUniqueResults: false })
+        {
+            <div class="card-line stack-md card-pad">
+                @if (_warn && pending)
+                {
+                    <AlertBox Announce="true">@L["Escolha uma opção para continuar."]</AlertBox>
+                }
+                @if (_combinations?.Count > 0)
+                {
+                    <Choice T="int" Id="option" IsLarge="true" Label="@L["Pontos colocados depois de domar"]" Options="CombinationOptions(d)" HasValue="Flow.ChoiceConfirmed" Value="_selected" ValueChanged="Select" />
+                }
+                else
+                {
+                    <p>@(_combinations?.Count == 0 ? L["Nenhuma combinação fecha com o nível total. Confira os dados ou escolha o que mais se aproxima."] : L["Há muitas combinações. Escolha os pontos em cada stat até a soma ficar certa."])</p>
+                    <div class="fields">
+                        @foreach (var row in rows.Where(r => d.Levels[r.Stat].State == StatState.Ambiguous))
+                        {
+                            <SelectField @key="row.Stat" Id="@("option-" + row.Stat)" Label="@row.Name" Options="ResultOptions(d, row.Stat)" Value="d.Outcome.ChosenResultOf(row.Stat)" ValueChanged="@((int i) => ChooseSingle(row.Stat, i))" />
+                        }
+                    </div>
+                    <p role="status">@Difference(d.Outcome)</p>
+                }
+            </div>
+        }
+        @if (Library.IsAsa && !pending && d.MutationsMaternal + d.MutationsPaternal > 0 && rows.All(r => r.Mutated == 0))
+        {
+            <div class="card-line"><MutationsHint HasParents="d.Mother?.levelsWild != null && d.Father?.levelsWild != null" /></div>
+        }
+        <div class="box">
+            <table class="table">
+                <caption class="sr-only">@L["Níveis por stat"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Stat"]</th>
+                        <th scope="col" class="end cell-2xl">@L["Valor"]</th>
+                        <th scope="col" class="end">@L["Selvagens"]</th>
+                        @if (hasMutations)
+                        {
+                            <th scope="col" class="end cell-lg">@L["Mutação"]</th>
+                        }
+                        <th scope="col" class="end cell-2xl">@L["Domados"]</th>
+                        <th scope="col" class="end cell-2xl">@L["Seu melhor"]</th>
+                        <th scope="col" class="cell-lg">@L["Comparação"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        var wait = pending && r.IsAmbiguous;
+                        <tr @key="r.Stat">
+                            <th scope="row">
+                                @r.Name
+                                <span class="muted note-2xl">@r.Value@(r.Dom > 0 ? ", " + L["{0} domados", r.Dom] : null)@if (hasMutations && r.Mutated > 0) { <span class="note-lg">, @L["{0} de mutação", r.Mutated]</span> }</span>
+                                <div class="note-lg"><CompareTag Row="r" IsPending="wait" /></div>
+                            </th>
+                            <td class="end muted cell-2xl">@r.Value</td>
+                            <td class="end table-big">@(wait || r.Wild < 0 ? "?" : r.Wild)</td>
+                            @if (hasMutations)
+                            {
+                                <td class="end cell-lg">@r.Mutated</td>
+                            }
+                            <td class="end cell-2xl">@(wait ? "?" : r.Dom)</td>
+                            <td class="end muted cell-2xl">@if (r.Best < 0) { <text>–</text> } else { <SplitLevel Wild="r.Best - r.BestMutated" Mutated="r.BestMutated" /> }</td>
+                            <td class="cell-lg"><CompareTag Row="r" IsPending="wait" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-foot"><LevelsHelp IsAsa="Library.IsAsa" /></div>
+    </ChildContent>
+</FlowLayout>
+
+@code {
+    private const int MaxCombinations = 6;
+
+    private IReadOnlyList<LevelCombination> _combinations;
+    private CreatureDraft _shown;
+    private int _selected;
+    private bool _warn;
+
+    [Inject] private AddFlow Flow { get; set; }
+    [Inject] private CombinationService Combinations { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Flow.RetryAfterServerChange();
+        OnChange();
+    }
+
+    protected override void OnChange()
+    {
+        if (_shown == Flow.Draft) return;
+        _shown = Flow.Draft;
+        _warn = false;
+        _combinations = Flow.IsReadable && _shown.Outcome is { HasUniqueResults: false } ? Combinations.Find(_shown, Library.Current, MaxCombinations) : null;
+        if (_combinations?.Count == 1)
+        {
+            // only one combination matches the total level, so there is nothing to choose
+            Select(0);
+        }
+    }
+
+    private void Select(int index)
+    {
+        _selected = index;
+        foreach (var (stat, result) in _combinations[index].Results) Flow.Choose(stat, result);
+        Flow.ConfirmChoice();
+    }
+
+    private void ChooseSingle(int stat, int index)
+    {
+        Flow.Choose(stat, index);
+        if (Flow.Draft.Outcome.IsConsistent) Flow.ConfirmChoice();
+    }
+
+    private async Task ContinueAsync()
+    {
+        if (!Flow.NeedsChoice)
+        {
+            State.Go("/adicionar/salvar");
+            return;
+        }
+        _warn = true;
+        await Browser.FocusAsync("#option", "[id^=option-]");
+    }
+
+    private Option<int>[] CombinationOptions(CreatureDraft d) => _combinations.Select((c, i) => new Option<int>(i,
+        L.List(c.Levels.Select(l => L["{0} em {1}", l.Value.LevelDom, Display.Stat(l.Key, d.Species)])),
+        L["Selvagens: {0}", string.Join(", ", c.Levels.Select(l => $"{Display.Stat(l.Key, d.Species)} {l.Value.LevelWild}"))])).ToArray();
+
+    private Option<int>[] ResultOptions(CreatureDraft d, int stat) => d.Outcome.ResultsOf(stat)
+        .Select((r, i) => new Option<int>(i, L["{0}, {1}", L.Count(r.LevelDom, "{0} ponto", "{0} pontos"), L.Count(r.LevelWild, "{0} selvagem", "{0} selvagens")])).ToArray();
+
+    private string Difference(ExtractionOutcome outcome) => outcome.IsConsistent ? L["A soma está certa."]
+        : outcome.DomLevelsDifference > 0 ? L.Count(outcome.DomLevelsDifference, "Há {0} ponto a mais.", "Há {0} pontos a mais.")
+        : outcome.DomLevelsDifference < 0 ? L.Count(-outcome.DomLevelsDifference, "Falta {0} ponto.", "Faltam {0} pontos.")
+        : L["Os níveis selvagens não batem com o total."];
+
+    private StatCards.Item[] Cards(IReadOnlyList<StatComparison> rows, StatComparison[] records, CreatureDraft d, bool pending)
+    {
+        if (pending)
+        {
+            var open = rows.Where(r => r.IsAmbiguous).ToArray();
+            return
+            [
+                new(L["Combinações possíveis"], _combinations == null ? L["Muitas"] : _combinations.Count == 0 ? L["Nenhuma"] : _combinations.Count.ToString(), L["Mudam: {0}", L.List(open.Select(r => r.Name))]),
+                new(L["Stats definidos"], L["{0} de {1}", rows.Count - open.Length, rows.Count], L["Não dependem da escolha"])
+            ];
+        }
+        var top = rows.MaxBy(r => r.Wild + r.Mutated);
+        return
+        [
+            new(L["Ponto mais forte"], Display.SplitLevel(top.Wild, top.Mutated), top.Name),
+            new(L["Recordes"], records.Length.ToString(), records.Length > 0 ? L.List(records.Select(r => r.Name))
+                : rows.All(r => r.State == CompareState.First) ? L["Primeira {0} da biblioteca", d.Species.DescriptiveName] : L["Nenhum stat superou a biblioteca"]),
+            new(L["Níveis herdáveis"], rows.Sum(r => Math.Max(0, r.Wild) + r.Mutated).ToString(), L["Passam para os filhotes"]),
+            new(L["Níveis domados"], rows.Sum(r => r.Dom).ToString(), L["Não são herdados"])
+        ];
+    }
+}

@@ -1,0 +1,19 @@
+@* Wild levels and mutations in one field, e.g. "45+2". asb.js ignores other characters while typing and moves between the rows with the arrow keys and Enter. *@
+<input class="input split-input num" type="text" inputmode="tel" autocomplete="off" data-levels="@Column" data-changed="@(IsChanged ? "" : null)" aria-label="@Label" aria-describedby="@DescribedBy" placeholder="?" @bind="Text" />
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; }
+    /// <summary>Fields with the same column are above each other.</summary>
+    [Parameter, EditorRequired] public int Column { get; set; }
+    [Parameter] public string DescribedBy { get; set; }
+    [Parameter] public bool IsChanged { get; set; }
+    [Parameter] public string Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    // the field always shows the value that was understood
+    private string Text
+    {
+        get => Value;
+        set => _ = ValueChanged.InvokeAsync(value);
+    }
+}

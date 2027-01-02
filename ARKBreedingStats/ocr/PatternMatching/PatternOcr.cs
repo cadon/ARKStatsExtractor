@@ -145,6 +145,7 @@ namespace ARKBreedingStats.ocr.PatternMatching
             return ret;
         }
 
+#if WINDOWS
         private static void SaveDebugImage(DirectBitmap db, CoordsData coordsData, int nr)
         {
             using (var bmp = db.Bitmap.Clone(new Rectangle(0, 0, db.Width, db.Height), db.Bitmap.PixelFormat))
@@ -171,6 +172,7 @@ namespace ARKBreedingStats.ocr.PatternMatching
                 }
             }
         }
+#endif
 
         /// <summary>
         /// Adds set pixels of all columns of the pattern that are not part of another pattern.

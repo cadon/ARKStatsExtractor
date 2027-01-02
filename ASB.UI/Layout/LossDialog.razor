@@ -1,0 +1,14 @@
+@inherits PageBase
+@inject AddFlow Flow
+
+@if (State.PendingLoss != null)
+{
+    var what = Flow.Title ?? L["esta criatura"];
+    <Dialog Id="loss" Title="@L["Descartar {0}?", what]" OnClose="() => State.AnswerLossAsync(false)">
+        <ChildContent><p class="muted">@L["Os dados ainda não foram salvos na biblioteca e serão perdidos. Isso não pode ser desfeito."]</p></ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" autofocus @onclick="() => State.AnswerLossAsync(false)">@L["Manter {0}", what]</button>
+            <button type="button" class="btn btn-danger" @onclick="() => State.AnswerLossAsync(true)">@L["Descartar"]</button>
+        </Actions>
+    </Dialog>
+}

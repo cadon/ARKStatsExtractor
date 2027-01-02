@@ -1,0 +1,98 @@
+@{
+    var creature = _creature ?? Library.Creatures.FirstOrDefault();
+}
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="card card-pad stack">
+        <Choice Id="pattern-number" Label="@L["Padrão"]" Options="Numbers" Value="_index" ValueChanged="@((int i) => _index = i)" />
+        <TextField @key="_index" Id="pattern" Label="@L["Como o nome é montado"]" Hint="@L["Texto entre chaves é trocado pelos dados da criatura. Exemplo: {species}-{sex_short}-{n}"]" Rows="4" Value="@Current" ValueChanged="Set" />
+        <div class="stack-sm">
+            <h2 class="strong" id="tokens">@L["Inserir"]</h2>
+            <ul class="row row-tight" aria-labelledby="tokens">
+                @foreach (var (token, label) in Tokens)
+                {
+                    <li @key="token"><button type="button" class="btn btn-soft" title="@($"{{{token}}}")" @onclick="@(() => Set(Current + "{" + token + "}"))">@label</button></li>
+                }
+            </ul>
+        </div>
+        <details>
+            <summary>@L["Trocas de texto"]</summary>
+            <TextField Id="replacements" Class="details-hint" Label="@L["Uma troca por linha, no formato texto = substituto"]" Hint="@L["Use no padrão com {{#customreplace:texto}}. Exemplo: Tyrannosaurus = Rex"]" Rows="4" Value="@Preferences.Current.NameReplacements" ValueChanged="v => Preferences.Update(p => p.NameReplacements = v)" />
+        </details>
+        <details>
+            <summary>@L["Modelos prontos"] (@Templates.Length)</summary>
+            <ul class="items box">
+                @foreach (var t in Templates)
+                {
+                    <li @key="t.Title">
+                        <div class="grow"><p class="strong">@t.Title</p><p class="muted pre">@t.Description</p></div>
+                        <button type="button" class="btn btn-outline" aria-label="@L["Usar o modelo {0}", t.Title]" @onclick="() => Set(t.Pattern)">@L["Usar"]</button>
+                    </li>
+                }
+            </ul>
+        </details>
+        <div class="row"><button type="button" class="btn btn-ghost" @onclick="@(() => Desktop.OpenWebsite("https://github.com/cadon/ARKStatsExtractor/wiki/Name-Generator"))"><Icon Name="external-link" />@L["Ver todos os campos e funções"]</button></div>
+    </div>
+    <aside aria-label="@L["Exemplo"]">
+        <div class="card">
+            <div class="card-body stack-md">
+                <h2 class="subtitle">@L["Exemplo"]</h2>
+                @if (creature == null)
+                {
+                    <p class="muted">@L["Adicione uma criatura para ver o nome."]</p>
+                }
+                else
+                {
+                    <p class="muted">@creature.name, @Display.Species(creature.Species)</p>
+                    <p class="table-big any" role="status">@(string.IsNullOrWhiteSpace(Current) ? L["Sem padrão"] : Names.Suggest(creature, creature, Current) ?? L["O padrão tem um erro"])</p>
+                    @if (Library.Creatures.Count > 1)
+                    {
+                        <button type="button" class="btn btn-outline btn-full" @onclick="Next"><Icon Name="refresh-cw" />@L["Outra criatura"]</button>
+                    }
+                }
+            </div>
+        </div>
+    </aside>
+</div>
+
+@code {
+    private static readonly Option<int>[] Numbers = Enumerable.Range(0, ASB.Application.Preferences.NamePatternCount).Select(i => new Option<int>(i, (i + 1).ToString())).ToArray();
+    private static readonly Template[] Templates = LoadTemplates();
+
+    private int _index;
+    private Creature _creature;
+
+    private sealed record Template(string Title, string Description, string Pattern);
+    private sealed record TemplateFile(Template[] Data);
+
+    [Inject] private NameSuggestionService Names { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private string Current => Preferences.Current.NamePatterns.ElementAtOrDefault(_index);
+
+    private (string token, string label)[] Tokens =>
+    [
+        ("species", L["Espécie"]), ("spcsnm", L["Espécie sem vogais"]), ("sex_short", L["Sexo"]), ("n", L["Número livre"]), ("gen", L["Geração"]), ("muta", L["Mutações"]), ("baselvl", L["Nível ao nascer"]),
+        ("hp", L["Vida"]), ("st", L["Energia"]), ("we", L["Peso"]), ("dm", L["Dano"]), ("effimp_short", L["Eficácia ou imprinting"]), ("owner", L["Dono"]), ("server", L["Servidor"])
+    ];
+
+    private void Set(string pattern) => Preferences.Update(p =>
+    {
+        while (p.NamePatterns.Count <= _index) p.NamePatterns.Add(string.Empty);
+        p.NamePatterns[_index] = pattern;
+    });
+
+    private void Next() => _creature = Library.Creatures[Random.Shared.Next(Library.Creatures.Count)];
+
+    private static Template[] LoadTemplates()
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<TemplateFile>(File.ReadAllText(FileService.GetJsonPath("namePatternTemplates.json")), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Data ?? [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // the page is still usable without the examples
+            return [];
+        }
+    }
+}

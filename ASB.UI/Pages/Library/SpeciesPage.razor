@@ -1,0 +1,127 @@
+@page "/biblioteca/especies"
+
+@{
+    var owned = _species == null ? [] : Library.Creatures.Where(c => c.Species == _species).ToArray();
+}
+<PageHead Title="@L["Espécies e cores"]" Lead="@L["Stats, tempos e cores de cada espécie, com o que você já tem."]"><a class="btn btn-outline" href="biblioteca"><Icon Name="chevron-left" />@L["Biblioteca"]</a></PageHead>
+<div class="card card-pad">
+    <SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="Use" />
+</div>
+@if (_species != null)
+{
+    <StatCards Items="Cards(owned)" />
+    <div class="card">
+        <div class="card-line stack-sm">
+            <h2 class="subtitle">@L["Cores por região"]</h2>
+            <p class="muted">@L["As cores que faltam são as que a espécie pode ter na natureza e nenhuma criatura sua tem."]</p>
+        </div>
+        @if (Regions.Length == 0)
+        {
+            <div class="empty"><p>@L["Esta espécie não tem regiões de cor conhecidas."]</p></div>
+        }
+        @foreach (var region in Regions)
+        {
+            var have = owned.Where(c => c.colors != null && c.colors[region] != 0).GroupBy(c => c.colors[region]).OrderBy(g => g.Key).ToArray();
+            var missing = (_species.colors[region].naturalColors ?? []).Where(n => have.All(h => h.Key != n.Id)).OrderBy(n => n.Id).ToArray();
+            <section class="card-line stack-md region" @key="region" aria-labelledby="@("region-" + region)">
+                <h3 id="@("region-" + region)" class="strong">@L["Região {0}", region]@(string.IsNullOrEmpty(_species.colors[region].name) ? null : ", " + _species.colors[region].name)</h3>
+                <div class="region-lists">
+                    <div>
+                        <p class="muted">@L["Você tem {0}", have.Length]</p>
+                        <ul class="color-list">@foreach (var g in have) { <li @key="g.Key" title="@L.Count(g.Count(), "{0} criatura", "{0} criaturas")"><ColorSwatch Id="g.Key" /></li> }</ul>
+                    </div>
+                    <div>
+                        <p class="muted">@L["Faltam {0}", missing.Length]</p>
+                        <ul class="color-list">@foreach (var c in missing) { <li @key="c.Id"><ColorSwatch Id="c.Id" /></li> }</ul>
+                    </div>
+                    <TextField Id="@("wanted-" + region)" Label="@L["Cores que você procura"]" Hint="@L["Números e intervalos. Exemplo: 2, 14-22"]" Value="@WantedOf(region)" ValueChanged="v => SetWanted(region, v)" />
+                </div>
+                @{
+                    var found = owned.Where(c => c.colors != null && Wanted(region).Contains(c.colors[region])).ToArray();
+                }
+                @if (found.Length > 0)
+                {
+                    <p>@L["Já têm uma cor procurada:"] @foreach (var (c, i) in found.Take(10).Select((c, i) => (c, i))) { <text>@(i > 0 ? ", " : null)</text><a class="link" href="@($"biblioteca/criatura/{c.guid}/cores")">@c.name</a> }@(found.Length > 10 ? L[" e mais {0}", found.Length - 10] : null).</p>
+                }
+            </section>
+        }
+    </div>
+    <div class="card">
+        <div class="card-line"><h2 class="subtitle">@L["Stats da espécie"]</h2></div>
+        <div class="box">
+            <table class="table">
+                <thead><tr><th scope="col">@L["Stat"]</th><th scope="col" class="end">@L["Valor no nível 1"]</th><th scope="col" class="end cell-md">@L["Por nível selvagem"]</th><th scope="col" class="end cell-lg">@L["Por nível domado"]</th><th scope="col" class="end cell-lg">@L["Seu recorde"]</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Display.StatOrder.Where(_species.UsesStat))
+                    {
+                        var stat = _species.stats[s];
+                        <tr @key="s">
+                            <th scope="row">@Display.Stat(s, _species)</th>
+                            <td class="end">@Display.StatValue(s, stat.BaseValue)</td>
+                            <td class="end cell-md">@Increase(stat.IncPerWildLevel)</td>
+                            <td class="end cell-lg">@Increase(stat.IncPerTamedLevel)</td>
+                            <td class="end cell-lg">@(owned.Length == 0 ? "–" : Math.Max(0, owned.Max(c => c.levelsWild[s])))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @if (owned.Length > 1)
+    {
+        <div class="card">
+            <div class="card-line row row-end row-between">
+                <h2 class="subtitle">@L["Distribuição dos níveis"]</h2>
+                <SelectField Id="chart-stat" Label="@L["Stat"]" Options="Display.InheritableStats(_species).Select(s => new Option<int>(s, Display.Stat(s, _species))).ToArray()" @bind-Value="_chartStat" @bind-Value:after="StateHasChanged" />
+            </div>
+            <div class="card-body"><Histogram Values="owned.Where(c => c.levelsWild[_chartStat] >= 0).Select(c => Display.InheritableLevel(c, _chartStat)).ToArray()" Label="@Display.Stat(_chartStat, _species)" /></div>
+        </div>
+    }
+}
+
+@code {
+    private Species _species;
+    private int _chartStat = Stats.Health;
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private RaisingService Raising { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Use(View.Species ?? Library.Creatures.GroupBy(c => c.Species).MaxBy(g => g.Count())?.Key);
+    }
+
+    private void Use(Species species)
+    {
+        _species = species;
+        if (species != null && !Display.InheritableStats(species).Contains(_chartStat)) _chartStat = Display.InheritableStats(species).First();
+    }
+
+    private int[] Regions => _species.colors == null ? [] : Enumerable.Range(0, Ark.ColorRegionCount).Where(i => _species.colors[i] is { } r && _species.EnabledColorRegions[i] && r.naturalColors?.Count > 0).ToArray();
+
+    private StatCards.Item[] Cards(Creature[] owned)
+    {
+        var times = Raising.TimesOf(_species);
+        return
+        [
+            new(L["Na biblioteca"], owned.Length.ToString("N0", L.Culture), L["{0} e {1}", L.Count(owned.Count(c => c.sex == Sex.Female), "{0} fêmea", "{0} fêmeas"), L.Count(owned.Count(c => c.sex == Sex.Male), "{0} macho", "{0} machos")]),
+            new(times?.IsPregnancy == true ? L["Gestação"] : L["Incubação"], times == null ? "–" : Display.Duration(times.Incubation), Raising.EggTemperature(_species) is { } egg ? Display.Temperature(egg.min, egg.max, Preferences.Current.TemperatureInCelsius) : times == null ? L["Não se reproduz"] : null),
+            new(L["Crescimento"], times == null ? "–" : Display.Duration(times.Maturation), times == null ? null : L["Bebê por {0}", Display.Duration(times.Baby)]),
+            new(L["Domesticação"], _species.taming?.nonViolent == true ? L["Passiva"] : _species.taming?.violent == true ? L["Por torpor"] : L["Especial"], _species.taming?.nonViolent == true ? L["Alimente sem derrubar"] : null)
+        ];
+    }
+
+    private string Increase(double value) => value == 0 ? "–" : "+" + Display.Percent2(value);
+
+    private string WantedOf(int region) => Preferences.Current.WantedColors.GetValueOrDefault(_species.blueprintPath)?.ElementAtOrDefault(region);
+
+    private HashSet<byte> Wanted(int region) => ColorIds.Parse(WantedOf(region));
+
+    private void SetWanted(int region, string text) => Preferences.Update(p =>
+    {
+        var colors = p.WantedColors.GetValueOrDefault(_species.blueprintPath)?.ToArray() ?? new string[Ark.ColorRegionCount];
+        colors[region] = text;
+        p.WantedColors[_species.blueprintPath] = colors;
+    });
+}

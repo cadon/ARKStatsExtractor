@@ -1,0 +1,193 @@
+@page "/ferramentas/stats"
+@{
+    var changed = Overrides.ChangedSpecies.Select(b => (blueprint: b, species: Values.V.SpeciesByBlueprint(b))).OrderBy(c => c.species == null ? c.blueprint : Display.Species(c.species)).ToArray();
+}
+
+<ToolHead Title="@L["Valores das espécies"]" Lead="@L["Valem só para esta biblioteca. Campos vazios usam o valor do jogo."]" />
+<div class="card card-pad stack-lg">
+    <SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="Use" />
+    @if (_species != null)
+    {
+        <div class="scroll-x" role="region" aria-label="@L["Valores de {0}", Display.Species(_species)]" tabindex="0">
+            <table class="table table-plain level-table">
+                <thead><tr><th scope="col">@L["Stat"]</th>@foreach (var c in Columns) { <th scope="col" @key="c">@c</th> }<th scope="col">@L["Efeito do imprinting"]</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Display.StatOrder.Where(_species.UsesStat))
+                    {
+                        var stat = s;
+                        <tr @key="(_species, s)">
+                            <th scope="row">@Display.Stat(s, _species)</th>
+                            @for (var i = 0; i < Columns.Length; i++)
+                            {
+                                var index = i;
+                                <td @key="i"><OverrideInput Label="@($"{Display.Stat(s, _species)}, {Columns[i]}")" Default="_species.fullStatsRaw[s]?[i] ?? 0" Value="_values[s][i]" ValueChanged="v => Change(stat, index, v)" /></td>
+                            }
+                            <td><OverrideInput Label="@L["{0}, efeito do imprinting", Display.Stat(s, _species)]" Default="_species.StatImprintingMultipliersDefault[s]" Value="_values[Stats.StatsCount][s]" ValueChanged="v => Change(Stats.StatsCount, stat, v)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="field-hint">@L["Aumentos são fatores: 0,2 é 20% do valor base por nível. Porcentagens também: 1 é 100%."]</p>
+        @if (Overrides.ChangedSpecies.Contains(_species.blueprintPath))
+        {
+            <div class="row"><button type="button" class="btn btn-outline" @onclick="Reset"><Icon Name="undo-2" />@L["Voltar aos valores do jogo"]</button></div>
+        }
+    }
+</div>
+<div class="card">
+    <div class="card-line row row-between">
+        <h2 class="subtitle">@L["Espécies com valores mudados"]</h2>
+        <div class="row row-tight">
+            <button type="button" class="btn btn-ghost" @onclick="ReadAsync"><Icon Name="upload" />@L["Abrir arquivo"]</button>
+            @if (changed.Length > 0)
+            {
+                <button type="button" class="btn btn-ghost" @onclick="WriteAsync"><Icon Name="download" />@L["Salvar em arquivo"]</button>
+            }
+        </div>
+    </div>
+    @if (changed.Length == 0)
+    {
+        <div class="empty"><p>@L["Todas usam os valores do jogo."]</p></div>
+    }
+    <ul class="items">
+        @foreach (var (blueprint, species) in changed)
+        {
+            <li @key="blueprint">
+                <span class="grow any">@(species == null ? blueprint : Display.Species(species))</span>
+                @if (species != null)
+                {
+                    <button type="button" class="btn btn-outline" aria-label="@L["Editar {0}", Display.Species(species)]" @onclick="() => Use(species)"><Icon Name="pencil" />@L["Editar"]</button>
+                }
+            </li>
+        }
+    </ul>
+</div>
+<div class="card card-pad stack-md">
+    <div>
+        <h2 class="subtitle">@L["Descobrir com criaturas exportadas"]</h2>
+        <p class="muted">@L["Para espécies de mods sem valores conhecidos. Use arquivos do mod Export Gun, todos da mesma espécie:"]</p>
+    </div>
+    <ul class="bullets">
+        <li>@L["selvagens, com 0 pontos e com pontos em cada stat;"]</li>
+        <li>@L["duas domadas com eficácias bem diferentes, sem imprinting e sem níveis dados;"]</li>
+        <li>@L["uma domada com níveis dados em cada stat;"]</li>
+        <li>@L["uma criada com imprinting."]</li>
+    </ul>
+    <div class="row"><button type="button" class="btn btn-outline" @onclick="DiscoverAsync"><Icon Name="file-up" />@L["Escolher arquivos"]</button></div>
+    @if (_problem != null)
+    {
+        <AlertBox Tone="warn">@L["Os valores não puderam ser calculados com estes arquivos."]<span class="block-text pre" lang="en">@_problem</span></AlertBox>
+    }
+    @if (_discovered != null)
+    {
+        <div class="stack-md">
+            <p class="any" role="status">@L["Valores encontrados para {0}", _discovered.Blueprint]</p>
+            @if (!string.IsNullOrWhiteSpace(_discovered.Messages))
+            {
+                <details><summary>@L["O que ficou incompleto"]</summary><p class="pre muted" lang="en">@_discovered.Messages</p></details>
+            }
+            <div class="row">
+                @if (Values.V.SpeciesByBlueprint(_discovered.Blueprint) is { } known)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => UseDiscovered(known)">@L["Usar em {0}", Display.Species(known)]</button>
+                }
+                <button type="button" class="btn btn-outline" @onclick="CopyDiscovered"><Icon Name="copy" />@L["Copiar para um arquivo de valores"]</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private Species _species;
+    private double?[][] _values;
+    private DiscoveredSpecies _discovered;
+    private string _problem;
+
+    [Inject] private StatOverrideService Overrides { get; set; }
+    [Inject] private SpeciesDiscoveryService Discovery { get; set; }
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private string[] Columns => [L["Base"], L["Por nível selvagem"], L["Por nível domado"], L["Domar, soma"], L["Domar, afinidade"]];
+
+    private FileType ValuesFile => new(L["Valores de espécies"], "json");
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if ((View.Species ?? Library.Creatures.FirstOrDefault()?.Species) is { } species) Use(species);
+    }
+
+    protected override void OnChange()
+    {
+        // the species are other objects after the mods were changed
+        if (_species != null && Values.V.SpeciesByBlueprint(_species.blueprintPath) is { } species) Use(species);
+        else _species = null;
+    }
+
+    private void Use(Species species) => (_species, _values) = (species, Overrides.Of(species));
+
+    private void Change(int row, int column, double? value)
+    {
+        _values[row][column] = value;
+        Overrides.Set(_species, _values);
+    }
+
+    private void WithUndo(string text, string label, Action change)
+    {
+        var undo = Overrides.Snapshot();
+        change();
+        Toaster.ShowUndo(text, label, () => { undo(); return Task.CompletedTask; });
+    }
+
+    private void Reset() => WithUndo(L["{0} usa os valores do jogo", Display.Species(_species)], L["Desfazer: voltar aos valores do jogo"], () => Overrides.Set(_species, Overrides.Of(_species).Select(r => new double?[r.Length]).ToArray()));
+
+    private async Task ReadAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Abrir valores de espécies"], false, ValuesFile);
+        if (paths.Count == 0) return;
+        try
+        {
+            var undo = Overrides.Snapshot();
+            var count = Overrides.Read(paths[0]);
+            Toaster.ShowUndo(L.Count(count, "Valores de {0} espécie aplicados", "Valores de {0} espécies aplicados"), L["Desfazer: valores do arquivo"], () => { undo(); return Task.CompletedTask; });
+        }
+        catch (InvalidDataException)
+        {
+            Toaster.ShowError(L["O arquivo não foi lido"], L["Escolha um arquivo de stats alterados salvo aqui ou no aplicativo original."]);
+        }
+    }
+
+    private async Task WriteAsync()
+    {
+        if (await Desktop.PickSaveFileAsync(L["Salvar valores de espécies"], "stat-overrides.json", ValuesFile) is not { } path) return;
+        try
+        {
+            Overrides.Write(path);
+            Toaster.Show(L["Valores salvos"], Path.GetFileName(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toaster.ShowError(L["O arquivo não foi salvo"], L["Verifique se o arquivo está aberto em outro programa."]);
+        }
+    }
+
+    private async Task DiscoverAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Escolher criaturas exportadas"], true, new FileType("Export Gun", "sav", "json"));
+        if (paths.Count > 0) _discovered = Discovery.Discover(paths, out _problem);
+    }
+
+    private void UseDiscovered(Species species) => WithUndo(L["Valores usados em {0}", Display.Species(species)], L["Desfazer: valores descobertos"], () =>
+    {
+        Overrides.Set(species, _discovered.Values.Select(r => r.ToArray()).ToArray());
+        Use(species);
+    });
+
+    private void CopyDiscovered()
+    {
+        Desktop.SetClipboard(new ClipboardContent(_discovered.Json));
+        Toaster.Show(L["Valores copiados"]);
+    }
+}

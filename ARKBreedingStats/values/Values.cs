@@ -658,10 +658,11 @@ namespace ARKBreedingStats.values
                     // ATLAS multipliers
                     if (cc.serverMultipliers.AtlasSettings)
                     {
-                        sp.stats[Stats.Health].BaseValue *= 1.25;
-                        sp.stats[Stats.Health].IncPerTamedLevel *= 1.5;
-                        sp.stats[Stats.Weight].IncPerTamedLevel *= 1.5;
-                        sp.stats[Stats.MeleeDamageMultiplier].IncPerTamedLevel *= 1.5;
+                        // not every species uses all of these stats
+                        if (sp.stats[Stats.Health] != null) sp.stats[Stats.Health].BaseValue *= 1.25;
+                        if (sp.stats[Stats.Health] != null) sp.stats[Stats.Health].IncPerTamedLevel *= 1.5;
+                        if (sp.stats[Stats.Weight] != null) sp.stats[Stats.Weight].IncPerTamedLevel *= 1.5;
+                        if (sp.stats[Stats.MeleeDamageMultiplier] != null) sp.stats[Stats.MeleeDamageMultiplier].IncPerTamedLevel *= 1.5;
                     }
                 }
 

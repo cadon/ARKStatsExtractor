@@ -1,0 +1,95 @@
+@{
+    var players = Library.Current.players ?? [];
+    var tribes = Library.Current.tribes ?? [];
+}
+<div class="card">
+    <div class="card-line row row-between"><h2 class="subtitle">@L["Jogadores"]</h2><button type="button" class="btn btn-outline" @onclick="() => _player = new Player()"><Icon Name="plus" />@L["Novo jogador"]</button></div>
+    @if (players.Count == 0)
+    {
+        <div class="empty"><p>@L["Anote quem joga com você e em qual tribo está."]</p></div>
+    }
+    else
+    {
+        <ul class="items">
+            @foreach (var p in players)
+            {
+                <li @key="p">
+                    <div class="grow"><p class="strong any">@p.PlayerName</p><p class="muted any">@string.Join(", ", new[] { p.Tribe, p.Level > 0 ? L["nível {0}", p.Level] : null, p.Note }.Where(t => !string.IsNullOrWhiteSpace(t)))</p></div>
+                    <div class="row row-tight">
+                        <button type="button" class="btn btn-outline" aria-label="@L["Editar {0}", p.PlayerName]" @onclick="() => _player = p"><Icon Name="pencil" />@L["Editar"]</button>
+                        <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover {0}", p.PlayerName]" @onclick="() => Remove(l => l.players, p, p.PlayerName)"><Icon Name="trash-2" /></button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+<div class="card">
+    <div class="card-line row row-between"><h2 class="subtitle">@L["Tribos"]</h2><button type="button" class="btn btn-outline" @onclick="() => _tribe = new Tribe()"><Icon Name="plus" />@L["Nova tribo"]</button></div>
+    @if (tribes.Count == 0)
+    {
+        <div class="empty"><p>@L["Anote as tribos do servidor e a relação com a sua."]</p></div>
+    }
+    else
+    {
+        <ul class="items">
+            @foreach (var t in tribes)
+            {
+                <li @key="t">
+                    <div class="grow"><p class="strong any">@t.TribeName</p><p class="muted any">@RelationName(t.TribeRelation)@(string.IsNullOrWhiteSpace(t.Note) ? null : ", " + t.Note)</p></div>
+                    <div class="row row-tight">
+                        <button type="button" class="btn btn-outline" aria-label="@L["Editar {0}", t.TribeName]" @onclick="() => _tribe = t"><Icon Name="pencil" />@L["Editar"]</button>
+                        <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover {0}", t.TribeName]" @onclick="() => Remove(l => l.tribes, t, t.TribeName)"><Icon Name="trash-2" /></button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>
+@if (_player is { } player)
+{
+    <PersonDialog Title="@(players.Contains(player) ? L["Editar jogador"] : L["Novo jogador"])" Name="@player.PlayerName" Note="@player.Note" Tribe="@(player.Tribe ?? "")" Level="player.Level" OnClose="() => _player = null" OnSave="r => Save(player, r)" />
+}
+@if (_tribe is { } tribe)
+{
+    <PersonDialog Title="@(tribes.Contains(tribe) ? L["Editar tribo"] : L["Nova tribo"])" Name="@tribe.TribeName" Note="@tribe.Note" Relation="tribe.TribeRelation" Relations="Enum.GetValues<Tribe.Relation>().Select(r => new Option<Tribe.Relation>(r, RelationName(r))).ToArray()" OnClose="() => _tribe = null" OnSave="r => Save(tribe, r)" />
+}
+
+@code {
+    private Player _player;
+    private Tribe _tribe;
+
+    private string RelationName(Tribe.Relation relation) => relation switch
+    {
+        Tribe.Relation.Allied => L["Aliada"],
+        Tribe.Relation.Friendly => L["Amigável"],
+        Tribe.Relation.Hostile => L["Hostil"],
+        _ => L["Neutra"]
+    };
+
+    private void Save(Player player, PersonDialog.Result r)
+    {
+        Library.Update(l =>
+        {
+            (player.PlayerName, player.Tribe, player.Level, player.Note) = (r.Name, r.Tribe, r.Level, r.Note);
+            if (!(l.players ??= []).Contains(player)) l.players.Add(player);
+        });
+        _player = null;
+    }
+
+    private void Save(Tribe tribe, PersonDialog.Result r)
+    {
+        Library.Update(l =>
+        {
+            (tribe.TribeName, tribe.TribeRelation, tribe.Note) = (r.Name, r.Relation, r.Note);
+            if (!(l.tribes ??= []).Contains(tribe)) l.tribes.Add(tribe);
+        });
+        _tribe = null;
+    }
+
+    private void Remove<T>(Func<CreatureCollection, List<T>> list, T item, string name)
+    {
+        Library.Update(l => list(l).Remove(item));
+        Toaster.ShowUndo(L["Removido: {0}", name], L["Desfazer: remover {0}", name], () => { Library.Update(l => list(l).Add(item)); return Task.CompletedTask; });
+    }
+}

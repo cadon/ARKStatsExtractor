@@ -1,0 +1,80 @@
+@implements IDisposable
+@inject SpeciesImageService Images
+@inject PreferencesStore Preferences
+@inject LibraryService Library
+@inject Browser Browser
+
+@* Picture of the species with the colors of the creature. Without a picture nothing is displayed, the colors are always written in another place. *@
+@if (_image != null)
+{
+    <figure class="picture">
+        <canvas @ref="_canvas" role="img" aria-label="@L["{0} com as cores da criatura", Display.Species(Species)]"></canvas>
+        @if (CanChangePose && (_image.HasNextPose || _image.Pose > 0))
+        {
+            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Mostrar outra pose"]" title="@L["Mostrar outra pose"]" @onclick="NextPose"><Icon Name="refresh-cw" /></button>
+        }
+    </figure>
+}
+
+@code {
+    private ElementReference _canvas;
+    private SpeciesImage _image;
+    private (Species, string, Sex, int, bool) _shown;
+    private bool _draw;
+    private bool _disposed;
+
+    [Parameter, EditorRequired] public Species Species { get; set; }
+    [Parameter] public byte[] Colors { get; set; }
+    [Parameter] public Sex Sex { get; set; }
+    [Parameter] public bool CanChangePose { get; set; }
+
+    private int Pose => Preferences.Current.Poses.GetValueOrDefault(Species.blueprintPath);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = (Species, string.Join(",", Colors ?? []), Sex, Pose, Images.IsEnabled);
+        if (wanted == _shown) return;
+        _shown = wanted;
+        var image = await Images.FindAsync(Species, Colors, Sex, Library.Current?.Game);
+        // the parameters could have changed while waiting
+        if (_disposed || wanted != _shown) return;
+        _image = image;
+        _draw = image != null;
+        if (image == null) _canvas = default;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // the picture can arrive between a rendering and this call, then the canvas is only there after the next rendering
+        if (!_draw || _image == null || _canvas.Id == null) return;
+        _draw = false;
+        try
+        {
+            await Browser.DrawCreatureAsync(_canvas, _image.Picture, _image.Mask, RegionColors(Species, Colors));
+        }
+        catch (JSException)
+        {
+            // the picture can't be displayed, everything else still works
+            _image = null;
+            _canvas = default;
+            StateHasChanged();
+        }
+    }
+
+    /// <returns>Red, green and blue of each region, null if the region has no color.</returns>
+    internal static int[][] RegionColors(Species species, byte[] colors) => Enumerable.Range(0, Ark.ColorRegionCount)
+        .Select(r => colors?.ElementAtOrDefault(r) is > 0 and var id && species.EnabledColorRegions?.ElementAtOrDefault(r) != false
+            ? CreatureColors.CreatureColor(id) is var c ? new int[] { c.R, c.G, c.B } : null : null).ToArray();
+
+    private Task NextPose()
+    {
+        Preferences.Update(p =>
+        {
+            if (_image.HasNextPose) p.Poses[Species.blueprintPath] = _image.Pose + 1;
+            else p.Poses.Remove(Species.blueprintPath);
+        });
+        return OnParametersSetAsync();
+    }
+
+    public void Dispose() => _disposed = true;
+}

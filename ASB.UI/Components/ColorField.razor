@@ -1,0 +1,30 @@
+@inherits FieldBase
+@inject LibraryService Library
+
+@* Choice of a color of a region. The colors creatures of the library have are listed first. *@
+<div class="color-field @Class">
+    <SelectField T="byte?" Id="@Id" Label="@Label" Options="Options" Value="Value" ValueChanged="ValueChanged" />
+    @if (Value is { } id)
+    {
+        <ColorSwatch Id="id" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Species Species { get; set; }
+    [Parameter] public int Region { get; set; }
+    [Parameter] public byte? Value { get; set; }
+    [Parameter] public EventCallback<byte?> ValueChanged { get; set; }
+
+    private Option<byte?>[] Options
+    {
+        get
+        {
+            var owned = Library.Creatures.Where(c => c.Species == Species && c.colors != null).Select(c => c.colors[Region]).Distinct().ToHashSet();
+            var all = Enumerable.Range(1, 255).Select(i => (byte)i).Where(id => CreatureColors.CreatureColorName(id) is { Length: > 0 } name && !name.StartsWith("unknown", StringComparison.OrdinalIgnoreCase));
+            return new Option<byte?>[] { new(null, L["Qualquer cor"]) }
+                .Concat(all.OrderByDescending(owned.Contains).ThenBy(id => id).Select(id => new Option<byte?>(id, owned.Contains(id) ? L["{0}, {1} (você tem)", id, CreatureColors.CreatureColorName(id)] : $"{id}, {CreatureColors.CreatureColorName(id)}")))
+                .Append(new Option<byte?>(0, L["Sem cor"])).ToArray();
+        }
+    }
+}

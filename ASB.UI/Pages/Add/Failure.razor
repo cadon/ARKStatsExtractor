@@ -1,0 +1,82 @@
+@{
+    var fix = Flow.SuggestedFix;
+    var isFile = Flow.FilePath != null;
+    var wrong = Flow.Draft.Levels.Select((l, s) => (l, s)).Where(x => x.l.State == StatState.Failed).Select(x => x.s).ToArray();
+}
+<PageHead Title="@(isFile ? L["{0} não combina com este servidor", Flow.Title] : L["Os valores não combinam entre si"])"
+          Lead="@(isFile ? L["O arquivo foi lido, mas os valores não batem com a configuração atual."] : L["Por isso não dá para encontrar os níveis."])" />
+<FlowLayout Step="2">
+    <Aside>
+        <Summary>
+            <AlertBox>@L["Níveis não encontrados"]</AlertBox>
+            @if (fix != ExtractionFix.None)
+            {
+                <button type="button" class="btn btn-primary btn-lg btn-full" @onclick="Flow.ApplyFix">@FixTexts.Action(L, fix)</button>
+            }
+            @if (!isFile)
+            {
+                <button type="button" class="btn @(fix == ExtractionFix.None ? "btn-primary btn-lg" : "btn-outline") btn-full" @onclick="() => CorrectAsync(wrong)">
+                    @(wrong.Length > 0 ? L["Corrigir {0}", Display.Stat(wrong[0], Flow.Draft.Species)] : L["Corrigir dados"])
+                </button>
+            }
+            else
+            {
+                <a class="btn @(fix == ExtractionFix.None ? "btn-primary btn-lg" : "btn-outline") btn-full" href="configuracoes/servidor">@L["Revisar configuração"]</a>
+            }
+        </Summary>
+    </Aside>
+    <ChildContent>
+        <div class="stack-md">
+            <h2 class="subtitle">@L["Causa provável"]</h2>
+            @if (fix != ExtractionFix.None)
+            {
+                <p><strong>@FixTexts.Cause(L, fix)</strong></p>
+                <p>@FixTexts.Explanation(L, fix)</p>
+            }
+            else if (!isFile)
+            {
+                <p><strong>@L["Algum dado foi digitado errado."]</strong> @(wrong.Length > 0 ? L["Confira: {0}.", Display.StatNames(wrong, Flow.Draft.Species)] : L["Confira o nível e os valores."])</p>
+                <p>@L["Veja também se a criatura estava sem equipamento e com o nível correto."]</p>
+            }
+            else
+            {
+                <p><strong>@L["Os multiplicadores do servidor estão diferentes."]</strong></p>
+                <p>@L["Importe as configurações do servidor (Game.ini) ou digite os multiplicadores que ele usa."]</p>
+            }
+            <h2 class="subtitle">@L["Outras causas possíveis"]</h2>
+            <ul class="bullets">
+                @foreach (var cause in OtherCauses(isFile))
+                {
+                    <li @key="cause">@cause</li>
+                }
+            </ul>
+        </div>
+    </ChildContent>
+</FlowLayout>
+
+@code {
+    [Inject] private AddFlow Flow { get; set; }
+
+    private IEnumerable<string> OtherCauses(bool isFile)
+    {
+        var issues = Flow.Draft.Outcome.Issues;
+        if (Flow.Draft.Outcome.SpeciesIssue is { } speciesIssue) yield return speciesIssue;
+        if (issues.HasFlag(ExtractionIssue.Troodonism)) yield return L["Os valores de alguns stats desta espécie mudam de noite. Exporte de novo depois de guardar a criatura em um criopod."];
+        if (issues.HasFlag(ExtractionIssue.SpeedLeveling)) yield return L["O servidor permite aumentar a velocidade, mas a opção não está ligada na configuração."];
+        if (issues.HasFlag(ExtractionIssue.ImprintingNotUpdated)) yield return L["O imprinting mudou há pouco. Guarde a criatura em um criopod, solte e exporte de novo."];
+        if (issues.HasFlag(ExtractionIssue.MaxWildLevel)) yield return L["O nível selvagem máximo da configuração é menor que o do servidor."];
+        if (issues.HasFlag(ExtractionIssue.WildLevelSteps)) yield return L["A configuração diz que os níveis selvagens seguem um intervalo fixo, mas esta criatura não segue."];
+        if (issues.HasFlag(ExtractionIssue.OutdatedGameValues)) yield return L["O jogo mudou os valores desta espécie em uma atualização recente."];
+        yield return L["A criatura usava sela ou equipamento que altera os stats."];
+        yield return L["Um mod mudou os valores da espécie."];
+        if (isFile) yield return L["O arquivo foi exportado antes de uma mudança no servidor."];
+    }
+
+    private async Task CorrectAsync(int[] wrong)
+    {
+        State.Go("/adicionar/dados");
+        if (wrong.Length == 0) return;
+        await Task.Delay(100);
+        await Browser.FocusAsync("#s-" + wrong[0]);
+    }
+}

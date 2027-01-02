@@ -1,0 +1,71 @@
+@{
+    var regions = Creature.Species.colors;
+    var ids = Creature.colors ?? new byte[Ark.ColorRegionCount];
+}
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="card">
+        <div class="card-line"><h2 class="subtitle">@L["Cores por região"]</h2></div>
+        <div class="box">
+            <table class="table">
+                <thead><tr><th scope="col">@L["Região"]</th><th scope="col">@L["Número da cor"]</th><th scope="col">@L["Cor"]</th><th scope="col" class="cell-lg">@L["Na biblioteca"]</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < Ark.ColorRegionCount; i++)
+                    {
+                        var region = i;
+                        if (Creature.Species.EnabledColorRegions?[region] == false) continue;
+                        var same = Library.Creatures.Count(c => c.Species == Creature.Species && c != Creature && c.colors?[region] == ids[region]);
+                        <tr @key="region">
+                            <th scope="row">@region@(regions?.ElementAtOrDefault(region)?.name is { Length: > 0 } name ? $", {name}" : null)</th>
+                            <td><LevelInput Label="@L["Cor da região {0}", region]" Max="255" Value="ids[region]" ValueChanged="id => SetColor(region, (byte)id)" /></td>
+                            <td><span class="row row-tight"><ColorSwatch Id="ids[region]" Region="region" /><span aria-hidden="true">@(ids[region] == 0 ? L["Sem cor"] : CreatureColors.CreatureColorName(ids[region]))</span></span></td>
+                            <td class="cell-lg">@(ids[region] == 0 ? "–" : same == 0 ? L["Só esta criatura"] : L.Count(same, "Mais {0} criatura", "Mais {0} criaturas"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <aside aria-label="@L["Comandos de admin"]">
+        <div class="card">
+            <div class="card-body stack">
+                <CreaturePicture Species="Creature.Species" Colors="Creature.colors" Sex="Creature.sex" CanChangePose="true" />
+                <div>
+                    <h2 class="subtitle">@L["Comandos de admin"]</h2>
+                    <p class="muted">@L["Copie e cole no console do jogo. Exigem permissão de admin."]</p>
+                </div>
+                <div class="stack-sm">
+                    <button type="button" class="btn btn-outline btn-full" disabled="@(ids.All(id => id == 0))" @onclick="() => Actions.CopyCommand(Exchange.ColorCommand(ids, Creature.Species))"><Icon Name="palette" />@L["Aplicar estas cores"]</button>
+                    @if (Exchange.MutationCommand(Creature) is { } mutations)
+                    {
+                        <button type="button" class="btn btn-outline btn-full" @onclick="() => Actions.CopyCommand(mutations)"><Icon Name="sparkles" />@L["Aplicar as mutações"]</button>
+                    }
+                    <button type="button" class="btn btn-outline btn-full" @onclick="CopySpawn"><Icon Name="terminal" />@L["Criar esta criatura"]</button>
+                    <button type="button" class="btn btn-outline btn-full" @onclick="() => Actions.CopyCommand(Exchange.DinoStorageCommand(Creature))"><Icon Name="terminal" />@L["Criar com Dino Storage"]</button>
+                </div>
+                <p class="muted">@L["O comando de criação é instável: salve o mundo antes de usar."]</p>
+            </div>
+        </div>
+    </aside>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private CreatureExchangeService Exchange { get; set; }
+
+    private void CopySpawn() => Actions.CopyCommand(Exchange.SpawnCommand(Creature, Library.Current.Game), L["Salve o mundo antes: este comando pode fechar o jogo."]);
+
+    private void SetColor(int region, byte id)
+    {
+        var before = Creature.colors?.ToArray();
+        var colors = before?.ToArray() ?? new byte[Ark.ColorRegionCount];
+        colors[region] = id;
+        Library.Update([Creature], c => c.colors = colors);
+        Toaster.ShowUndo(L["Cor da região {0} alterada", region], L["Desfazer: mudar a cor"], () =>
+        {
+            Library.Update([Creature], c => c.colors = before);
+            return Task.CompletedTask;
+        });
+    }
+}

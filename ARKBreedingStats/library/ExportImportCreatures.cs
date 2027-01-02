@@ -148,11 +148,11 @@ namespace ARKBreedingStats.Library
                             break;
                         case TableExportFields.ColorIds:
                             for (int ci = 0; ci < Ark.ColorRegionCount; ci++)
-                                output.Append($"{c.colors[ci]}\t");
+                                output.Append($"{c.colors?[ci] ?? 0}\t");
                             break;
                         case TableExportFields.ColorNames:
                             for (int ci = 0; ci < Ark.ColorRegionCount; ci++)
-                                output.Append($"{CreatureColors.CreatureColorName(c.colors[ci])}\t");
+                                output.Append($"{CreatureColors.CreatureColorName(c.colors?[ci] ?? 0)}\t");
                             break;
                         case TableExportFields.ServerName:
                             output.Append(c.server + "\t");

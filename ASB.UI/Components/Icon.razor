@@ -1,0 +1,8 @@
+<svg class="@(Large ? "icon icon-lg" : "icon") @Class" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@((MarkupString)Icons.Shapes[Name])</svg>
+
+@code {
+    /// <summary>Name of the Lucide icon.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; }
+    [Parameter] public bool Large { get; set; }
+    [Parameter] public string Class { get; set; }
+}

@@ -1,0 +1,29 @@
+@if (Result?.Excluded.Count > 0)
+{
+    <details>
+        <summary>@L.Count(Result.Excluded.Values.Sum(), "Por que {0} criatura ficou de fora", "Por que {0} criaturas ficaram de fora")</summary>
+        <ul class="bullets left">
+            @foreach (var (reason, count) in Result.Excluded)
+            {
+                <li @key="reason">@Text(reason, count)</li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    [Parameter] public BreedingPlanResult Result { get; set; }
+
+    private string Text(ExclusionReason reason, int count) => $"{count}: " + reason switch
+    {
+        ExclusionReason.NotAvailable => L["morta, no obelisco ou indisponível"],
+        ExclusionReason.Neutered => L["castrada"],
+        ExclusionReason.InCryopod => L["em criopod"],
+        ExclusionReason.Growing => L["ainda crescendo"],
+        ExclusionReason.OnCooldown => L["em cooldown"],
+        ExclusionReason.UnknownSex => L["sem sexo informado"],
+        ExclusionReason.TooManyMutations => L["acima do limite de mutações"],
+        ExclusionReason.NoRecord => L["sem nenhum recorde"],
+        _ => L["fora dos filtros"]
+    };
+}

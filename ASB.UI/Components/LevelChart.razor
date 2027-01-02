@@ -1,0 +1,23 @@
+@inject Display Display
+
+@* The values are also available as a table for screen readers. *@
+@{
+    var max = Levels.Max(l => l.probability);
+    var top = Levels.MaxBy(l => l.probability);
+}
+<figure class="stack-sm">
+    <ul class="bars" aria-hidden="true">
+        @foreach (var (level, probability) in Levels)
+        {
+            <li @key="level" style="height:@Height(probability / max)" title="@L["Nível {0}: {1}", level, Display.Percent(probability)]"></li>
+        }
+    </ul>
+    <div class="row row-between muted small num" aria-hidden="true"><span>@Levels[0].level</span><span>@Levels[^1].level</span></div>
+    <figcaption>@L["O nível mais provável é {0}, com {1}. A chance do nível {2} ou mais é de {3}.", top.level, Display.Percent(top.probability), top.level, Display.Percent(Levels.Where(l => l.level >= top.level).Sum(l => l.probability))]</figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(int level, double probability)> Levels { get; set; }
+
+    private static string Height(double part) => FormattableString.Invariant($"{Math.Max(1, 100 * part):0.##}%");
+}

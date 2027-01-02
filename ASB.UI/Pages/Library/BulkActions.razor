@@ -1,0 +1,143 @@
+<section class="card-line stack-md bulk" aria-label="@L["Ações com a seleção"]">
+    <div class="row">
+        <p role="status" class="strong">@L.Count(Creatures.Length, "{0} selecionada", "{0} selecionadas")</p>
+        <button type="button" class="btn btn-ghost" @onclick="CheckVisible">@L["Selecionar todas da lista"]</button>
+        <button type="button" class="btn btn-ghost" @onclick="Finish">@L["Encerrar seleção"]</button>
+    </div>
+    @if (Creatures.Length > 0)
+    {
+        <div class="row row-end">
+            <SelectField T="CreatureStatus?" Id="bulk-status" Class="grow filter" Label="@L["Mudar a situação para"]" Options="StatusOptions" Value="null" ValueChanged="SetStatus" />
+            <button type="button" class="btn btn-outline" @onclick="() => _editing = true"><Icon Name="pencil" />@L["Editar em conjunto"]</button>
+            <button type="button" class="btn btn-outline" @onclick="() => Actions.Copy(Creatures)"><Icon Name="copy" />@L["Copiar"]</button>
+            <Popover Id="bulk-more" IsMenu="true" ButtonLabel="@L["Mais ações com a seleção"]">
+                <Button><Icon Name="ellipsis" />@L["Mais"]</Button>
+                <ChildContent>
+                    @if (Creatures.Length > 1 && Creatures.All(c => c.Species == Creatures[0].Species))
+                    {
+                        <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(ShowPairs))"><Icon Name="heart-handshake" />@L["Ver pares só entre elas"]</button>
+                    }
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.StartCooldowns(Creatures)))"><Icon Name="heart" />@L["Acabaram de acasalar"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.ClearCooldowns(Creatures)))"><Icon Name="clock" />@L["Encerrar o cooldown"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.SetGrown(Creatures)))"><Icon Name="baby" />@L["Marcar como adultas"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.ApplyMutagen(Creatures)))"><Icon Name="dna" />@L["Aplicar Mutagen"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.FixColors(Creatures)))"><Icon Name="palette" />@L["Corrigir cores antigas"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.CopyBreedingValues(Creatures)))"><Icon Name="copy" />@L["Copiar valores herdáveis"]</button>
+                    @if (Creatures.Length <= MaximumOnSheet)
+                    {
+                        <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.CopyImageAsync(Creatures)))"><Icon Name="copy" />@L["Copiar em uma imagem"]</button>
+                    }
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.SaveImagesAsync(Creatures)))"><Icon Name="save" />@L["Salvar imagens"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.SaveExportGunFilesAsync(Creatures)))"><Icon Name="save" />@L["Salvar arquivos do Export Gun"]</button>
+                </ChildContent>
+            </Popover>
+            <button type="button" class="btn btn-danger" @onclick="Remove"><Icon Name="trash-2" />@L["Remover {0}", Creatures.Length]</button>
+        </div>
+    }
+</section>
+@if (_editing)
+{
+    <Dialog Id="bulk-edit" Title="@L.Count(Creatures.Length, "Editar {0} criatura", "Editar {0} criaturas")" OnClose="() => _editing = false" ReturnFocus=".bulk button">
+        <ChildContent>
+            <form id="bulk-form" class="stack-md" @onsubmit="Apply" @onsubmit:preventDefault>
+                <p class="muted">@L["Só os campos preenchidos são alterados."]</p>
+                <TextField Id="bulk-owner" Label="@L["Dono"]" @bind-Value="_owner" List="owner-list" />
+                <TextField Id="bulk-tribe" Label="@L["Tribo"]" @bind-Value="_tribe" List="tribe-list" />
+                <TextField Id="bulk-server" Label="@L["Servidor"]" @bind-Value="_server" List="server-list" />
+                <TextField Id="bulk-tags" Label="@L["Adicionar etiquetas"]" Hint="@L["Separe com vírgulas."]" @bind-Value="_tags" />
+                @if (!string.IsNullOrWhiteSpace(Names.Pattern(0)))
+                {
+                    <Check Label="@L["Aplicar meu padrão de nome"]" @bind-Value="_rename" />
+                }
+                <NameLists />
+            </form>
+        </ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _editing = false">@L["Cancelar"]</button>
+            <button type="submit" form="bulk-form" class="btn btn-primary">@L["Aplicar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    /// <summary>
+    /// The picture would be too large with more creatures.
+    /// </summary>
+    private const int MaximumOnSheet = 25;
+
+    private bool _editing;
+    private bool _rename;
+    private string _owner, _tribe, _server, _tags;
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private BreedingView Breeding { get; set; }
+    [Inject] private NameSuggestionService Names { get; set; }
+
+    [Parameter, EditorRequired] public Creature[] Creatures { get; set; }
+    /// <summary>Creatures that match the filters.</summary>
+    [Parameter, EditorRequired] public Creature[] Visible { get; set; }
+
+    private Option<CreatureStatus?>[] StatusOptions => CreatureEdit.StatusOptions(Display).Select(o => new Option<CreatureStatus?>(o.Value, o.Text)).Prepend(new Option<CreatureStatus?>(null, L["Escolha"])).ToArray();
+
+    private Task FromMenuAsync(Action action) => FromMenuAsync(() =>
+    {
+        action();
+        return Task.CompletedTask;
+    });
+
+    private async Task FromMenuAsync(Func<Task> action)
+    {
+        await Browser.HidePopoverAsync("bulk-more");
+        await action();
+    }
+
+    private void ShowPairs()
+    {
+        Breeding.ShowOnly(Creatures);
+        State.Go("/breeding");
+    }
+
+    private void CheckVisible()
+    {
+        View.Checked.UnionWith(Visible.Select(c => c.guid));
+        State.Refresh();
+    }
+
+    private void Finish()
+    {
+        View.Checked = null;
+        State.Refresh();
+    }
+
+    private void SetStatus(CreatureStatus? status)
+    {
+        if (status != null) Actions.SetStatus(Creatures, status.Value);
+    }
+
+    private void Remove()
+    {
+        View.Checked.Clear();
+        Actions.Remove(Creatures);
+    }
+
+    private void Apply()
+    {
+        _editing = false;
+        var tags = CreatureEdit.ParseTags(_tags);
+        var before = Creatures.ToDictionary(c => c, c => (c.owner, c.tribe, c.server, c.name, tags: c.tags?.ToList()));
+        Library.Update(before.Keys, c =>
+        {
+            if (!string.IsNullOrWhiteSpace(_owner)) c.owner = _owner.Trim();
+            if (!string.IsNullOrWhiteSpace(_tribe)) c.tribe = _tribe.Trim();
+            if (!string.IsNullOrWhiteSpace(_server)) c.server = _server.Trim();
+            if (tags.Count > 0) c.tags = (c.tags ?? []).Union(tags).ToList();
+            if (_rename) c.name = Names.Suggest(c, c, Names.Pattern(0)) ?? c.name;
+        });
+        Toaster.ShowUndo(L.Count(before.Count, "{0} criatura alterada", "{0} criaturas alteradas"), L["Desfazer: editar em conjunto"], () =>
+        {
+            Library.Update(before.Keys, c => (c.owner, c.tribe, c.server, c.name, c.tags) = before[c]);
+            return Task.CompletedTask;
+        });
+    }
+}

@@ -1,0 +1,6 @@
+<li><span class="label">@Label</span><span class="value">@ChildContent</span></li>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

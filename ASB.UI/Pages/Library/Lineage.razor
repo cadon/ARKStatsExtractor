@@ -1,0 +1,72 @@
+@{
+    var children = Library.ChildrenOf(Creature.guid).Where(c => c.Species != null && c.levelsWild != null).OrderBy(c => c.name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+}
+<div class="card">
+    <div class="card-line"><h2 class="subtitle">@L["Ascendentes"]</h2></div>
+    @if (Creature.Mother == null && Creature.Father == null)
+    {
+        <div class="empty">
+            <p>@L["Os pais de {0} não foram informados.", Creature.name]</p>
+            <a class="btn btn-outline" href="@($"biblioteca/criatura/{Creature.guid}")">@L["Informar os pais"]</a>
+        </div>
+    }
+    else
+    {
+        <div class="scroll-x card-pad" role="region" aria-label="@L["Árvore de ascendentes"]" tabindex="0">
+            <ol class="pedigree">
+                @for (var g = 0; g < Generations.Length; g++)
+                {
+                    var generation = g;
+                    var creatures = Ancestors(generation);
+                    if (creatures.All(c => c == null)) break;
+                    <li class="pedigree-generation" @key="generation">
+                        <h3 class="muted small">@Generations[generation]</h3>
+                        <ul class="pedigree-column">
+                            @foreach (var (c, i) in creatures.Select((c, i) => (c, i)))
+                            {
+                                <li @key="i"><PedigreeItem Creature="c" IsMain="generation == 0" IsMother="i % 2 == 0" /></li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ol>
+        </div>
+    }
+</div>
+<div class="card">
+    <div class="card-line"><h2 class="subtitle">@L["Filhotes"] <span class="muted num">@children.Length</span></h2></div>
+    @if (children.Length == 0)
+    {
+        <div class="empty"><p>@L["{0} ainda não tem filhotes na biblioteca.", Creature.name]</p></div>
+    }
+    else
+    {
+        <div class="box">
+            <table class="table">
+                <caption class="sr-only">@L["Filhotes de {0}", Creature.name]</caption>
+                <thead><tr><th scope="col">@L["Criatura"]</th><th scope="col" class="end">@L["Nível"]</th><th scope="col" class="cell-lg">@L["Outro pai"]</th><th scope="col" class="end cell-md">@L["Mutações"]</th></tr></thead>
+                <tbody>
+                    @foreach (var c in children)
+                    {
+                        var other = c.motherGuid == Creature.guid ? c.Father : c.Mother;
+                        <tr class="row-link" @key="c.guid">
+                            <td><div class="creature-cell"><CreatureIcon Sex="@c.sex" Species="c.Species" Colors="c.colors" /><div><a class="row-button" href="@($"biblioteca/criatura/{c.guid}/linhagem")">@c.name</a><p class="muted">@Display.Sex(c.sex)</p></div></div></td>
+                            <td class="end">@c.LevelHatched</td>
+                            <td class="cell-lg">@(other?.name ?? L["Não informado"])</td>
+                            <td class="end cell-md">@Display.Number(c.Mutations)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+
+    private string[] Generations => [L["Criatura"], L["Pais"], L["Avós"], L["Bisavós"]];
+
+    /// <summary>Mother and father alternate. Unknown creatures are null.</summary>
+    private IReadOnlyList<Creature> Ancestors(int generation) => generation == 0 ? [Creature] : Ancestors(generation - 1).SelectMany(c => new[] { c?.Mother, c?.Father }).ToArray();
+}

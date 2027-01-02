@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject SpeciesImageService Images
+@inject PreferencesStore Preferences
+@inject LibraryService Library
+@inject Browser Browser
+
+@* Picture of the species with the colors of the creature. Without a picture the sex is displayed. Both are also written next to it. *@
+<span class="creature-icon @(Large ? "creature-icon-lg" : null) @(HasPlace ? "creature-icon-picture" : null)" aria-hidden="true">
+    @if (_image != null)
+    {
+        <canvas @ref="_canvas"></canvas>
+    }
+    else
+    {
+        <Icon Name="@(Sex switch { Sex.Female => "venus", Sex.Male => "mars", _ => "paw-print" })" />
+    }
+</span>
+
+@code {
+    private ElementReference _canvas;
+    private SpeciesImage _image;
+    private (Species, string, Sex, int, bool) _shown;
+    private bool _draw;
+    private bool _disposed;
+
+    [Parameter] public Sex Sex { get; set; }
+    [Parameter] public bool Large { get; set; }
+    /// <summary>Null: only the sex is displayed.</summary>
+    [Parameter] public Species Species { get; set; }
+    [Parameter] public byte[] Colors { get; set; }
+
+    /// <summary>All rows of a list have the same height, also while a picture is loaded.</summary>
+    private bool HasPlace => Species != null && Images.IsEnabled;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = (Species, string.Join(",", Colors ?? []), Sex, Species == null ? 0 : Preferences.Current.Poses.GetValueOrDefault(Species.blueprintPath), Images.IsEnabled);
+        if (wanted == _shown) return;
+        _shown = wanted;
+        var image = Species == null ? null : await Images.FindAsync(Species, Colors, Sex, Library.Current?.Game);
+        // the parameters could have changed while waiting
+        if (_disposed || wanted != _shown) return;
+        _image = image;
+        _draw = image != null;
+        if (image == null) _canvas = default;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // the picture can arrive between a rendering and this call, then the canvas is only there after the next rendering
+        if (!_draw || _image == null || _canvas.Id == null) return;
+        _draw = false;
+        try
+        {
+            await Browser.DrawThumbnailAsync(_canvas, _image, CreaturePicture.RegionColors(Species, Colors));
+        }
+        catch (JSException)
+        {
+            // the picture can't be displayed, everything else still works
+            _image = null;
+            _canvas = default;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose() => _disposed = true;
+}

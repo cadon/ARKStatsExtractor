@@ -1,0 +1,49 @@
+<details open="@(Traits.Count > 0)">
+    <summary>@L["Traits"]@(Traits.Count > 0 ? $" ({Traits.Count})" : null)</summary>
+    <div class="stack-md">
+        @if (Traits.Count > 0)
+        {
+            <ul class="row row-tight">
+                @foreach (var trait in Traits.ToArray())
+                {
+                    <li @key="trait"><button type="button" class="btn btn-soft" title="@trait.TraitDefinition?.Description" @onclick="() => RemoveAsync(trait)"><span class="sr-only">@L["Remover"] </span>@trait<Icon Name="x" /></button></li>
+                }
+            </ul>
+        }
+        <div class="row row-end">
+            <SelectField Id="trait" Class="grow filter-wide" Label="@L["Trait"]" Options="_options" @bind-Value="_id" />
+            <SelectField Id="trait-tier" Label="@L["Nível do trait"]" Options="Tiers" @bind-Value="_tier" />
+            <button type="button" class="btn btn-outline" @onclick="AddAsync"><Icon Name="plus" />@L["Adicionar trait"]</button>
+        </div>
+    </div>
+</details>
+
+@code {
+    private static readonly Option<int>[] Tiers = [new(0, "1"), new(1, "2"), new(2, "3")];
+
+    private Option<string>[] _options;
+    private string _id;
+    private int _tier;
+
+    [Parameter, EditorRequired] public List<CreatureTrait> Traits { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _options = (TraitDefinition.GetTraitDefinitions() ?? []).Where(t => !t.IsBase).OrderBy(t => t.Name).Select(t => new Option<string>(t.Id, t.Name)).ToArray();
+        _id = _options.FirstOrDefault()?.Value;
+    }
+
+    private Task AddAsync()
+    {
+        if (_id != null) Traits.Add(new CreatureTrait(_id, _tier));
+        return Changed.InvokeAsync();
+    }
+
+    private Task RemoveAsync(CreatureTrait trait)
+    {
+        Traits.Remove(trait);
+        return Changed.InvokeAsync();
+    }
+}

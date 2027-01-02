@@ -1,0 +1,17 @@
+@* The export of the game only has the number of mutations, the levels can only be separated with the parents or the mod. *@
+<AlertBox Tone="info">
+    @L["O jogo só exporta o total de mutações, não em quais stats elas estão. Por enquanto elas estão somadas aos níveis."]
+    @if (!HasParents)
+    {
+        @(" " + L["Importe também a mãe e o pai para o app tentar separar sozinho."])
+    }
+    @(" " + L["O mod Export Gun traz os níveis de mutação de cada stat."])
+    @(" ")<a class="link" href="configuracoes/importacao#export-gun">@L["Usar o Export Gun"]</a>
+    @(" ")@ChildContent
+</AlertBox>
+
+@code {
+    [Parameter, EditorRequired] public bool HasParents { get; set; }
+    /// <summary>Another way to enter the levels.</summary>
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

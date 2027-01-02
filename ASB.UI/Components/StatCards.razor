@@ -1,0 +1,15 @@
+<dl class="stat-cards">
+    @foreach (var item in Items)
+    {
+        <div class="card stat-card" @key="item.Label">
+            <dt>@item.Label</dt>
+            <dd><span class="value">@item.Value</span><span class="detail">@item.Detail</span></dd>
+        </div>
+    }
+</dl>
+
+@code {
+    public sealed record Item(string Label, string Value, string Detail);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; }
+}

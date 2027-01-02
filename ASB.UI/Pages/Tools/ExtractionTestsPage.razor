@@ -1,0 +1,173 @@
+@page "/ferramentas/testes"
+@{
+    var done = Tests.Items.Where(i => i.Result != null).ToArray();
+    var passed = done.Count(i => i.Result.State == ExtractionTestState.Passed);
+}
+
+<ToolHead Title="@L["Testes de extração"]" Lead="@L["Cada teste guarda os valores, os níveis corretos e a configuração do servidor de uma criatura."]" />
+<div class="card">
+    <div class="card-line row">
+        <button type="button" class="btn @(Tests.Items.Count == 0 ? "btn-outline" : "btn-primary")" aria-disabled="@(Tests.Items.Count == 0 || _busy ? "true" : null)" @onclick="() => RunAsync(Tests.Items)"><Icon Name="play" />@(_busy ? L["Testando…"] : L["Testar todos"])</button>
+        <button type="button" class="btn btn-outline" @onclick="OpenAsync"><Icon Name="folder-open" />@L["Abrir arquivo"]</button>
+        @if (Tests.Items.Count > 0)
+        {
+            <button type="button" class="btn btn-outline" @onclick="SaveAsync"><Icon Name="save" />@L["Salvar em arquivo"]</button>
+        }
+        <p class="push muted" role="status">
+            @if (done.Length > 0)
+            {
+                @L["{0} de {1} corretos", passed, done.Length]
+            }
+        </p>
+    </div>
+    @if (Tests.Items.Count == 0)
+    {
+        <div class="empty"><p>@L["Abra um arquivo de testes do aplicativo original ou adicione uma criatura da biblioteca."]</p></div>
+    }
+    <ul class="items">
+        @foreach (var item in Tests.Items)
+        {
+            <li @key="item">
+                <div class="grow">
+                    <p class="strong any">@(string.IsNullOrWhiteSpace(item.Case.testName) ? L["Teste sem nome"] : item.Case.testName)</p>
+                    <p class="muted any">@item.Case.speciesName, @L["nível {0}", item.Case.totalLevel]@(item.Result?.State is ExtractionTestState.Passed or ExtractionTestState.WrongLevels ? ", " + L["{0} ms", Display.Number(item.Result.Duration.TotalMilliseconds, 0)] : null)@(item.Result?.AdditionalResults > 0 ? ", " + L.Count(item.Result.AdditionalResults, "{0} resultado a mais", "{0} resultados a mais") : null)</p>
+                </div>
+                @if (item.Result != null)
+                {
+                    <Tag Tone="@(item.Result.State == ExtractionTestState.Passed ? "good" : "bad")" Icon="@(item.Result.State == ExtractionTestState.Passed ? "circle-check" : "triangle-alert")">@Describe(item.Result)</Tag>
+                }
+                <div class="row row-tight">
+                    <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Testar {0}", item.Case.testName]" title="@L["Testar"]" @onclick="() => RunAsync([item])"><Icon Name="play" /></button>
+                    <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover {0}", item.Case.testName]" title="@L["Remover"]" @onclick="() => Remove(item)"><Icon Name="trash-2" /></button>
+                </div>
+            </li>
+        }
+    </ul>
+</div>
+<div class="card card-pad stack-md max">
+    <h2 class="subtitle">@L["Adicionar um teste"]</h2>
+    @if (Library.Creatures.Count == 0)
+    {
+        <p class="muted">@L["A biblioteca está vazia."]</p>
+    }
+    else
+    {
+        <div class="fields-wide">
+            <SelectField Id="creature" Label="@L["Criatura da biblioteca"]" Options="Creatures" @bind-Value="_creature" />
+            <TextField Id="test-name" Label="@L["Nome do teste"]" Value="@_name" ValueChanged="v => _name = v" />
+        </div>
+        <p class="field-hint">@L["Os valores são calculados com os níveis dela e com a configuração atual do servidor."]</p>
+        <div class="row"><button type="button" class="btn btn-outline" @onclick="Add"><Icon Name="plus" />@L["Adicionar"]</button></div>
+    }
+</div>
+
+@code {
+    private bool _busy;
+    private Creature _creature;
+    private string _name;
+    private Option<Creature>[] _creatures;
+
+    [Inject] private ExtractionTests Tests { get; set; }
+    [Inject] private ExtractionTestService Service { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private Option<Creature>[] Creatures => _creatures ??= Library.Creatures.OrderBy(c => c.Species.DescriptiveName).ThenBy(c => c.name).Select(c => new Option<Creature>(c, $"{c.Species.DescriptiveName}: {(string.IsNullOrEmpty(c.name) ? "–" : c.name)}")).ToArray();
+
+    private FileType TestFile => new(L["Testes de extração"], "json", "xml");
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        OnChange();
+    }
+
+    protected override void OnChange()
+    {
+        _creatures = null;
+        if (!Library.Creatures.Contains(_creature)) _creature = Creatures.FirstOrDefault()?.Value;
+    }
+
+    private string Describe(ExtractionTestResult result) => result.State switch
+    {
+        ExtractionTestState.Passed => L["Correto"],
+        ExtractionTestState.NoResult => L["Sem resultado"],
+        ExtractionTestState.WrongLevels => L["{0} diferente", Display.Stat(result.Stat)],
+        _ => L["Espécie desconhecida"]
+    };
+
+    // the values of the game are changed during the tests, that would influence a creature in progress
+    private Task RunAsync(IReadOnlyList<ExtractionTestItem> items) => State.GuardAsync(async () =>
+    {
+        if (_busy || items.Count == 0) return;
+        _busy = true;
+        StateHasChanged();
+        await Task.Delay(1);
+        try
+        {
+            var results = Service.Run(items.Select(i => i.Case).ToArray());
+            for (var i = 0; i < items.Count; i++) items[i].Result = results[i];
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+    });
+
+    private async Task OpenAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Abrir testes de extração"], false, TestFile);
+        if (paths.Count == 0) return;
+        try
+        {
+            var cases = Service.Read(paths[0]);
+            var before = Tests.Items.ToArray();
+            Tests.Items.Clear();
+            Tests.Items.AddRange(cases.Select(c => new ExtractionTestItem { Case = c }));
+            Tests.Path = paths[0];
+            if (before.Length > 0)
+                Toaster.ShowUndo(L.Count(cases.Count, "{0} teste aberto", "{0} testes abertos"), L["Desfazer: abrir testes"], () => Replace(before));
+        }
+        catch (InvalidDataException)
+        {
+            Toaster.ShowError(L["O arquivo não foi lido"], L["Escolha um arquivo de testes salvo aqui ou no aplicativo original."]);
+        }
+    }
+
+    private Task Replace(IEnumerable<ExtractionTestItem> items)
+    {
+        Tests.Items.Clear();
+        Tests.Items.AddRange(items);
+        State.Refresh();
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await Desktop.PickSaveFileAsync(L["Salvar testes de extração"], Path.GetFileName(Tests.Path) ?? "testcases.json", TestFile) is not { } path) return;
+        try
+        {
+            Service.Write(path, Tests.Items.Select(i => i.Case));
+            Tests.Path = path;
+            Toaster.Show(L["Testes salvos"], Path.GetFileName(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toaster.ShowError(L["O arquivo não foi salvo"], L["Verifique se o arquivo está aberto em outro programa."]);
+        }
+    }
+
+    private void Remove(ExtractionTestItem item)
+    {
+        var before = Tests.Items.ToArray();
+        Tests.Items.Remove(item);
+        Toaster.ShowUndo(L["Teste removido"], L["Desfazer: remover teste"], () => Replace(before));
+    }
+
+    private void Add()
+    {
+        Tests.Items.Add(new ExtractionTestItem { Case = Service.CaseOf(_creature, string.IsNullOrWhiteSpace(_name) ? $"{_creature.Species.name} {_creature.Level}" : _name.Trim()) });
+        _name = null;
+        Toaster.Show(L["Teste adicionado"]);
+    }
+}

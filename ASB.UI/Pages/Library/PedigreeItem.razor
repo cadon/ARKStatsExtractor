@@ -1,0 +1,42 @@
+@inherits ComponentBase
+@inject Display Display
+
+@if (Creature == null)
+{
+    <div class="pedigree-item" data-unknown>@(IsMother ? L["Mãe não informada"] : L["Pai não informado"])</div>
+    return;
+}
+@if (Creature.flags.HasFlag(CreatureFlags.Placeholder) || Creature.levelsWild == null)
+{
+    <div class="pedigree-item" data-unknown>@L["{0} (fora da biblioteca)", string.IsNullOrEmpty(Creature.name) ? IsMother ? L["Mãe"] : L["Pai"] : Creature.name]</div>
+    return;
+}
+<div class="pedigree-item" data-main="@(IsMain ? "" : null)">
+    <p>
+        @if (IsMain)
+        {
+            <strong class="any">@Creature.name</strong>
+        }
+        else
+        {
+            <a class="link any" href="@($"biblioteca/criatura/{Creature.guid}/linhagem")">@Creature.name</a>
+        }
+        <span class="muted">, @Display.Sex(Creature.sex).ToLower(L.Culture)</span>
+    </p>
+    <ul class="pedigree-levels">
+        @foreach (var s in Display.InheritableStats(Creature.Species))
+        {
+            <li @key="s">@Display.Stat(s, Creature.Species) <strong><SplitLevel Wild="Creature.levelsWild[s]" Mutated="Display.MutationLevel(Creature, s)" /></strong></li>
+        }
+    </ul>
+    @if (Creature.mutationsMaternalNew + Creature.mutationsPaternalNew > 0)
+    {
+        <Tag Tone="good" Icon="sparkles">@L.Count(Creature.mutationsMaternalNew + Creature.mutationsPaternalNew, "{0} mutação nova", "{0} mutações novas")</Tag>
+    }
+</div>
+
+@code {
+    [Parameter] public Creature Creature { get; set; }
+    [Parameter] public bool IsMain { get; set; }
+    [Parameter] public bool IsMother { get; set; }
+}

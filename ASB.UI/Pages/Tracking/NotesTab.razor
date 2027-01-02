@@ -1,0 +1,38 @@
+@{
+    var notes = Library.Current.noteList ?? [];
+}
+<div class="row"><button type="button" class="btn btn-primary" @onclick="AddAsync"><Icon Name="plus" />@L["Nova anotação"]</button></div>
+@if (notes.Count == 0)
+{
+    <div class="card empty"><p>@L["Guarde aqui planos, coordenadas ou lembretes. Ficam na biblioteca."]</p></div>
+}
+@foreach (var note in notes)
+{
+    var n = note;
+    <div class="card card-pad stack-md" @key="n">
+        <div class="row row-end">
+            <TextField Id="@("title-" + notes.IndexOf(n))" Class="grow" Label="@L["Título"]" Value="@n.Title" ValueChanged="v => Library.Update(_ => n.Title = v)" />
+            <button type="button" class="btn btn-ghost" aria-label="@L["Remover {0}", n.Title]" @onclick="() => Remove(n)"><Icon Name="trash-2" />@L["Remover"]</button>
+        </div>
+        <TextField Id="@("text-" + notes.IndexOf(n))" Label="@L["Texto"]" Rows="4" Value="@n.Text" ValueChanged="v => Library.Update(_ => n.Text = v)" />
+    </div>
+}
+
+@code {
+    private async Task AddAsync()
+    {
+        Library.Update(l => (l.noteList ??= new List<Note>()).Add(new Note(L["Nova anotação"])));
+        await Browser.FocusAsync($"#title-{Library.Current.noteList.Count - 1}");
+    }
+
+    private void Remove(Note note)
+    {
+        var index = Library.Current.noteList.IndexOf(note);
+        Library.Update(l => l.noteList.Remove(note));
+        Toaster.ShowUndo(L["Anotação removida"], L["Desfazer: remover a anotação"], () =>
+        {
+            Library.Update(l => l.noteList.Insert(Math.Min(index, l.noteList.Count), note));
+            return Task.CompletedTask;
+        });
+    }
+}

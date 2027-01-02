@@ -1,0 +1,59 @@
+@{
+    var release = Update.Release;
+}
+<div class="card card-pad stack max">
+    <div>
+        <h2 class="subtitle">@L["Versão do aplicativo"]</h2>
+        <p>@L["Você usa a versão {0}.", Desktop.Version.ToString(3)]</p>
+    </div>
+    @if (release != null)
+    {
+        <AlertBox Tone="info">@L["A versão {0} está disponível.", release.Version]</AlertBox>
+        @if (!string.IsNullOrWhiteSpace(release.Notes))
+        {
+            <details><summary>@L["O que mudou"]</summary><p class="pre any">@release.Notes</p></details>
+        }
+        @if (Update.Progress is { } progress)
+        {
+            <Progress Label="@L["Download"]" Value="progress" />
+        }
+        <div class="row">
+            @if (Update.CanInstall)
+            {
+                <button type="button" class="btn btn-primary" aria-disabled="@(Update.IsBusy ? "true" : null)" @onclick="Update.InstallAsync"><Icon Name="download" />@(Update.IsBusy ? L["Baixando…"] : L["Atualizar agora"])</button>
+            }
+            <button type="button" class="btn btn-outline" @onclick="() => Desktop.OpenWebsite(release.Page)"><Icon Name="external-link" />@L["Página desta versão"]</button>
+        </div>
+        <p class="muted">@(Update.CanInstall ? L["O aplicativo fecha, troca os arquivos e abre de novo. Sua biblioteca é salva antes."] : L["Esta versão precisa ser baixada pela página."])</p>
+    }
+    else
+    {
+        <div class="row">
+            <button type="button" class="btn btn-outline" aria-disabled="@(Update.IsBusy ? "true" : null)" @onclick="Update.CheckAsync"><Icon Name="refresh-cw" />@(Update.IsBusy ? L["Procurando…"] : L["Procurar atualização"])</button>
+        </div>
+    }
+    <Check Id="updates" Label="@L["Procurar ao abrir o aplicativo"]" Hint="@L["Consulta a página do projeto no GitHub. Nada é instalado sem você pedir."]" Value="Preferences.Current.CheckForUpdates" ValueChanged="v => Preferences.Update(p => p.CheckForUpdates = v)" />
+    @if (release != null && Preferences.Current.CheckForUpdates)
+    {
+        <Check Id="ignore-version" Label="@L["Não avisar mais da versão {0}", release.Version]" Value="Preferences.Current.IgnoredVersion == release.Version.ToString()" ValueChanged="v => Preferences.Update(p => p.IgnoredVersion = v ? release.Version.ToString() : null)" />
+    }
+</div>
+
+@code {
+    [Inject] private AppUpdate Update { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Update.Changed += Refresh;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void Dispose(bool disposing)
+    {
+        Update.Changed -= Refresh;
+        base.Dispose(disposing);
+    }
+}

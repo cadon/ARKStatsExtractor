@@ -1,0 +1,161 @@
+@{
+    var c = Creature;
+    var records = View.RecordsOf(c);
+    var usable = c.Status is CreatureStatus.Available or CreatureStatus.Cryopod && !c.flags.HasFlag(CreatureFlags.Neutered);
+}
+<div class="stack">
+    <div class="creature-head">
+        <CreatureIcon Sex="@c.sex" Large="true" />
+        <div>
+            <h2 class="title">@c.name</h2>
+            <p class="muted">@Display.Species(c.Species), @Display.Sex(c.sex).ToLower(L.Culture), @L["nível {0}", Display.Number(c.Level)]</p>
+        </div>
+    </div>
+    <CreaturePicture Species="c.Species" Colors="c.colors" Sex="c.sex" CanChangePose="true" />
+    @if (!usable)
+    {
+        <AlertBox Tone="warn">@L["{0}: não entra nas sugestões de pares.", c.flags.HasFlag(CreatureFlags.Neutered) ? L["Castrada"] : Display.Status(c.Status)]</AlertBox>
+    }
+    <SelectField T="CreatureStatus" Id="@("status-" + c.guid)" Label="@L["Situação"]" Options="CreatureEdit.StatusOptions(Display)" Value="c.Status" ValueChanged="s => Actions.SetStatus([c], s)" />
+    <div class="stack-sm">
+        @if (usable && c.sex is Sex.Female or Sex.Male || c.Species.NoGender)
+        {
+            <a class="btn btn-primary btn-full" href="@($"breeding?criatura={c.guid}")"><Icon Name="heart-handshake" />@L["Ver pares para {0}", c.name]</a>
+        }
+        <div class="row row-tight">
+            <a class="btn btn-outline grow-btn" href="@($"biblioteca/criatura/{c.guid}")"><Icon Name="pencil" />@L["Abrir ficha"]</a>
+            <Popover Id="@("more-" + c.guid)" IsMenu="true" ButtonLabel="@L["Mais ações para {0}", c.name]">
+                <Button><Icon Name="ellipsis" />@L["Mais"]</Button>
+                <ChildContent>
+                    @if (c.Species.breeding != null)
+                    {
+                        <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.StartCooldown(c)))"><Icon Name="heart" />@L["Acabou de acasalar"]</button>
+                    }
+                    @if (c.cooldownUntil > DateTime.Now)
+                    {
+                        <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.ClearCooldowns([c])))"><Icon Name="clock" />@L["Encerrar o cooldown"]</button>
+                    }
+                    @if (CreatureChanges.CanGetMutagen(c))
+                    {
+                        <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.ApplyMutagen([c])))"><Icon Name="dna" />@L["Aplicar Mutagen"]</button>
+                    }
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.Copy([c])))"><Icon Name="copy" />@L["Copiar criatura"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.CopyImageAsync(c)))"><Icon Name="copy" />@L["Copiar como imagem"]</button>
+                    <a class="menu-item" href="@($"biblioteca/criatura/{c.guid}/linhagem")"><Icon Name="git-fork" />@L["Ver linhagem"]</a>
+                    <a class="menu-item" href="@($"biblioteca/criatura/{c.guid}/cores")"><Icon Name="palette" />@L["Cores e comandos"]</a>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(RecalculateAsync))"><Icon Name="calculator" />@L["Calcular os níveis de novo"]</button>
+                    <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.OpenWiki(c.Species)))"><Icon Name="external-link" />@L["Espécie na wiki do ARK"]</button>
+                </ChildContent>
+            </Popover>
+        </div>
+    </div>
+    <div>
+        <h3 class="strong">@L["Níveis herdáveis"]</h3>
+        @if (Full.Length > 0)
+        {
+            <AlertBox Tone="warn">@L["{0}: 255 é o máximo. Este stat não aceita mais pontos no jogo.", Display.StatNames(Full, c.Species)]</AlertBox>
+        }
+        @if (Library.IsAsa && c.Mutations > 0 && !Display.InheritableStats(c.Species).Any(s => Display.MutationLevel(c, s) > 0))
+        {
+            <MutationsHint HasParents="c.Mother?.levelsWild != null && c.Father?.levelsWild != null"><a class="link" href="@($"biblioteca/criatura/{c.guid}")">@L["Informar na ficha"]</a></MutationsHint>
+        }
+        <ul class="facts">
+            @foreach (var s in Display.InheritableStats(c.Species))
+            {
+                <li @key="s">
+                    <span>@Display.Stat(s, c.Species)</span>
+                    <span class="row row-tight">
+                        @if (records.Contains(s))
+                        {
+                            <Tag Tone="good" Icon="star">@L["Recorde"]</Tag>
+                        }
+                        <span class="table-big num"><SplitLevel Wild="c.levelsWild[s]" Mutated="Display.MutationLevel(c, s)" /></span>
+                    </span>
+                </li>
+            }
+            @if (View.PotentialOf(c) is { } potential)
+            {
+                <Fact Label="@L["Potencial"]">@potential%</Fact>
+            }
+        </ul>
+    </div>
+    <div class="divider"></div>
+    <ul class="facts">
+        @foreach (var (label, value) in Facts)
+        {
+            <Fact @key="label" Label="@label">@value</Fact>
+        }
+        @if (c.colors?.Any(id => id != 0) == true)
+        {
+            <Fact Label="@L["Cores"]"><Swatches Creature="c" /></Fact>
+        }
+    </ul>
+    @if (!string.IsNullOrWhiteSpace(c.note))
+    {
+        <div>
+            <h3 class="strong">@L["Anotações"]</h3>
+            <p class="any">@c.note</p>
+        </div>
+    }
+    <button type="button" class="btn btn-danger btn-full" @onclick="OnRemove">@L["Remover da biblioteca"]</button>
+</div>
+
+@code {
+    private const int MaximumLevel = 255;
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private AddFlow Flow { get; set; }
+
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    /// <summary>
+    /// The game cannot add levels to a stat with 255 levels.
+    /// </summary>
+    private int[] Full => Display.InheritableStats(Creature.Species).Where(s => Creature.levelsWild[s] >= MaximumLevel || Creature.levelsMutated?[s] >= MaximumLevel).ToArray();
+
+    private IEnumerable<(string label, string value)> Facts
+    {
+        get
+        {
+            var c = Creature;
+            var facts = new (string label, string value)[]
+            {
+                (L["Origem"], Display.Origin(Display.OriginOf(c))),
+                (L["Eficácia"], Display.OriginOf(c) == CreatureOrigin.Tamed && c.tamingEff >= 0 ? Display.Percent(c.tamingEff) : null),
+                (L["Imprinting"], c.isBred ? Display.Percent(c.imprintingBonus) : null),
+                (L["Mutações"], c.Mutations > 0 ? Display.Number(c.Mutations) : null),
+                (L["Dono"], c.owner),
+                (L["Tribo"], c.tribe),
+                (L["Servidor"], c.server),
+                (L["Mãe"], c.Mother?.name),
+                (L["Pai"], c.Father?.name),
+                (L["Etiquetas"], c.tags == null ? null : string.Join(", ", c.tags)),
+                (L["Traits"], c.TraitsString),
+                (L["Adulta"], c.growingUntil > DateTime.Now ? Display.Date(c.growingUntil.Value) : null),
+                (L["Cooldown até"], c.cooldownUntil > DateTime.Now ? Display.Date(c.cooldownUntil.Value) : null)
+            };
+            return facts.Where(f => !string.IsNullOrWhiteSpace(f.value));
+        }
+    }
+
+    private Task RecalculateAsync() => State.GuardAsync(() =>
+    {
+        Flow.Recalculate(Creature);
+        State.Go("/adicionar/resultado");
+        return Task.CompletedTask;
+    });
+
+    private Task FromMenuAsync(Action action) => FromMenuAsync(() =>
+    {
+        action();
+        return Task.CompletedTask;
+    });
+
+    private async Task FromMenuAsync(Func<Task> action)
+    {
+        await Browser.HidePopoverAsync("more-" + Creature.guid);
+        await action();
+    }
+}

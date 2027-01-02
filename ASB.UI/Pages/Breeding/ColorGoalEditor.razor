@@ -1,0 +1,116 @@
+@inherits PageBase
+@inject IDesktop Desktop
+
+@{
+    var regions = Enumerable.Range(0, Ark.ColorRegionCount).Where(r => Preferences.Current.Breeding.InvisibleColorRegions || Species.EnabledColorRegions?.ElementAtOrDefault(r) != false).ToArray();
+    var goal = Goal;
+    var saved = Preferences.Current.ColorPatterns;
+}
+<div class="stack-md">
+    <div class="fields">
+        @foreach (var r in regions)
+        {
+            <ColorField @key="(Species, r)" Id="@("goal-" + r)" Label="@RegionName(r)" Species="Species" Region="r" Value="goal[r]" ValueChanged="id => Set(r, id)" />
+        }
+    </div>
+    <div class="checks">
+        <Check Id="color-combine" Label="@L["Preferir pares que juntam cores diferentes"]" Hint="@L["Deixa por último os pares em que um dos pais já tem todas as cores que o par traz."]" Value="Preferences.Current.Breeding.CombineColors" ValueChanged="v => Change(p => p.Breeding.CombineColors = v)" />
+        <Check Id="color-invisible" Label="@L["Considerar regiões que não aparecem na criatura"]" Value="Preferences.Current.Breeding.InvisibleColorRegions" ValueChanged="v => Change(p => p.Breeding.InvisibleColorRegions = v)" />
+    </div>
+    <div class="row row-end">
+        @if (saved.Count > 0)
+        {
+            <SelectField T="string" Id="pattern-use" Class="grow filter-wide" Label="@L["Padrão salvo"]" Options="PatternOptions" Value="Current?.Name" ValueChanged="Use" />
+        }
+        @if (Current is { } current)
+        {
+            <button type="button" class="btn btn-outline" @onclick="() => Delete(current)"><Icon Name="trash-2" />@L["Excluir padrão"]</button>
+        }
+        else if (goal.Any(c => c != null))
+        {
+            <button type="button" class="btn btn-outline" @onclick="() => _naming = true"><Icon Name="save" />@L["Salvar como padrão"]</button>
+        }
+        <button type="button" class="btn btn-ghost" @onclick="ImportAsync"><Icon Name="upload" />@L["Trazer padrões do aplicativo original"]</button>
+    </div>
+</div>
+@if (_naming)
+{
+    <Dialog Id="pattern-name" Title="@L["Salvar padrão de cores"]" OnClose="() => _naming = false" ReturnFocus="#pattern-use">
+        <ChildContent><ErrorForm Id="f-pattern" Submit="SaveAsync"><TextField Id="p-name" Label="@L["Nome do padrão"]" @bind-Value="_name" /></ErrorForm></ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _naming = false">@L["Cancelar"]</button>
+            <button type="submit" form="f-pattern" class="btn btn-primary">@L["Salvar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private bool _naming;
+    private string _name;
+
+    [Parameter, EditorRequired] public Species Species { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private byte?[] Goal => Preferences.Current.ColorGoalOf(Species);
+
+    private SavedColorPattern Current => Preferences.Current.ColorPatterns.FirstOrDefault(p => p.Colors.SequenceEqual(Goal));
+
+    private Option<string>[] PatternOptions => Preferences.Current.ColorPatterns.Select(p => new Option<string>(p.Name, p.Name)).Prepend(new(null, L["Nenhum"])).ToArray();
+
+    private string RegionName(int r) => L["Região {0}", r] + (Species.colors?.ElementAtOrDefault(r)?.name is { Length: > 0 } name ? ", " + name : null);
+
+    private void Change(Action<Preferences> change)
+    {
+        Preferences.Update(change);
+        _ = Changed.InvokeAsync();
+    }
+
+    private void Set(int region, byte? id)
+    {
+        var colors = Goal.ToArray();
+        colors[region] = id;
+        Change(p => p.ColorGoals[Species.blueprintPath] = colors);
+    }
+
+    private void Use(string name) => Change(p =>
+    {
+        if (p.ColorPatterns.FirstOrDefault(s => s.Name == name) is { } pattern) p.ColorGoals[Species.blueprintPath] = pattern.Colors.ToArray();
+        else p.ColorGoals.Remove(Species.blueprintPath);
+    });
+
+    private Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        var name = _name?.Trim();
+        if (string.IsNullOrEmpty(name)) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("p-name", L["Informe um nome"])]);
+        if (Preferences.Current.ColorPatterns.Any(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase))) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("p-name", L["Já existe um padrão com este nome"])]);
+        Change(p => p.ColorPatterns.Add(new SavedColorPattern(name, Goal.ToArray())));
+        (_naming, _name) = (false, null);
+        return Task.FromResult<IReadOnlyList<FieldError>>([]);
+    }
+
+    private void Delete(SavedColorPattern pattern)
+    {
+        Change(p => p.ColorPatterns.Remove(pattern));
+        Toaster.ShowUndo(L["Padrão “{0}” excluído", pattern.Name], L["Desfazer: excluir padrão"], () =>
+        {
+            Change(p => p.ColorPatterns.Add(pattern));
+            return Task.CompletedTask;
+        });
+    }
+
+    private async Task ImportAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Escolher o arquivo colorPatterns.json do aplicativo original"], false, new FileType("JSON", "json"));
+        if (paths.Count == 0) return;
+        try
+        {
+            var patterns = ColorGoals.ReadOriginal(paths[0]).Where(n => Preferences.Current.ColorPatterns.All(p => p.Name != n.Name)).ToArray();
+            Change(p => p.ColorPatterns.AddRange(patterns));
+            Toaster.Show(L.Count(patterns.Length, "{0} padrão novo", "{0} padrões novos"));
+        }
+        catch (InvalidDataException)
+        {
+            Toaster.ShowError(L["O arquivo não foi importado"], L["Escolha o arquivo “colorPatterns.json”, na pasta “json” do aplicativo original."]);
+        }
+    }
+}

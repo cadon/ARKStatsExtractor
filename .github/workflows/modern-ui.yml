@@ -1,0 +1,34 @@
+name: Modern UI
+
+on:
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.x'
+
+      - name: Build, test and publish
+        shell: pwsh
+        run: .\build-modern-ui.ps1 -Publish
+
+      - name: Upload application
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ARKSmartBreeding-ModernUI-${{ github.sha }}
+          path: .work/modern-ui/*.zip

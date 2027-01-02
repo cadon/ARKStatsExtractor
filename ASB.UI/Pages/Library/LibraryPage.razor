@@ -1,0 +1,491 @@
+@page "/biblioteca"
+
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeaving" ConfirmExternalNavigation="false" />
+@{
+    var all = Library.Creatures;
+    var matching = View.WithoutStatusFilter();
+    var groups = View.Group(matching);
+    var list = groups.SelectMany(g => g.creatures).ToArray();
+    var selected = all.FirstOrDefault(c => c.guid == View.Selected) ?? list.FirstOrDefault();
+    var columns = LibraryView.ExtraColumns.Where(Preferences.Current.LibraryColumns.Contains).ToArray();
+    var selecting = View.Checked != null;
+    var editing = _edits != null;
+    var isSplit = State.IsRoomy && !editing;
+    var checkedCreatures = selecting ? all.Where(c => View.Checked.Contains(c.guid)).ToArray() : [];
+}
+<PageHead Title="@L["Biblioteca"]" Lead="@L["{0} de {1}", L.Count(all.Count, "{0} criatura", "{0} criaturas"), L.Count(all.Select(c => c.Species).Distinct().Count(), "{0} espécie", "{0} espécies")]">
+    @if (Toaster.LastUndo is { } undo)
+    {
+        <button type="button" class="btn btn-outline" @onclick="() => Toaster.RunAsync(undo)"><Icon Name="undo-2" />@undo.UndoLabel</button>
+    }
+    @if (!editing && all.Count > 0)
+    {
+        <button type="button" class="btn btn-outline" id="edit-levels" @onclick="EditAsync"><Icon Name="pencil" />@L["Editar níveis"]</button>
+    }
+    <Popover Id="library-more" IsMenu="true">
+        <Button><Icon Name="ellipsis" />@L["Mais"]</Button>
+        <ChildContent>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => SelectAsync(!selecting)))"><Icon Name="list-checks" />@(selecting ? L["Encerrar seleção"] : L["Selecionar várias"])</button>
+            <a class="menu-item" href="biblioteca/especies"><Icon Name="palette" />@L["Espécies e cores"]</a>
+            <a class="menu-item" href="biblioteca/simular"><Icon Name="calculator" />@L["Simular níveis"]</a>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(FindDuplicatesAsync))"><Icon Name="copy" />@L["Procurar repetidas"]</button>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => Actions.SaveTableAsync(list)))"><Icon Name="download" />@L["Salvar tabela (.tsv)"]</button>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(() => { Actions.CopyTable(list); return Task.CompletedTask; }))"><Icon Name="clipboard-paste" />@L["Copiar tabela"]</button>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(Actions.MergeLibraryAsync))"><Icon Name="upload" />@L["Juntar outra biblioteca"]</button>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(Actions.OpenLibraryAsync))"><Icon Name="folder-open" />@L["Abrir outra biblioteca"]</button>
+        </ChildContent>
+    </Popover>
+    <a class="btn btn-primary" href="adicionar"><Icon Name="plus" />@L["Adicionar criatura"]</a>
+</PageHead>
+<StatCards Items="Cards(all)" />
+<div class="split" data-aside="@(isSplit ? "" : null)">
+    <div class="card box">
+        <div class="card-line stack-md library-filters">
+            <div role="group" aria-label="@L["Filtrar por situação"]" class="row row-tight">
+                @foreach (var filter in Enum.GetValues<StatusFilter>())
+                {
+                    <button type="button" @key="filter" class="btn @(View.Status == filter ? "btn-soft" : "btn-ghost muted")" aria-pressed="@(View.Status == filter ? "true" : "false")" @onclick="() => View.Status = filter">
+                        @FilterName(filter) <span class="num">@matching.Count(c => LibraryView.Matches(c, filter))</span>
+                    </button>
+                }
+            </div>
+            <div class="row row-end">
+                <SelectField Id="f-species" Class="grow filter" Label="@L["Espécie"]" Options="SpeciesOptions(all)" @bind-Value="View.Species" @bind-Value:after="StateHasChanged" />
+                <SelectField Id="f-sex" Class="grow filter" Label="@L["Sexo"]" Options="SexOptions" @bind-Value="View.Sex" @bind-Value:after="StateHasChanged" />
+                @if (TagOptions(all) is { Length: > 1 } tags)
+                {
+                    <SelectField Id="f-tag" Class="grow filter" Label="@L["Etiqueta"]" Options="tags" @bind-Value="View.Tag" @bind-Value:after="StateHasChanged" />
+                }
+                <SelectField T="int" Id="f-compare" Class="grow narrow-only" Label="@L["Stat para comparar"]" Options="StatOptions" Value="View.FocusStat" ValueChanged="CompareStat" />
+                <Popover Id="stat-filter">
+                    <Button><Icon Name="list-filter" />@L["Filtrar por stat"]</Button>
+                    <ChildContent>
+                        <form class="stack-md" novalidate @onsubmit="AddStatFilterAsync" @onsubmit:preventDefault>
+                            <p class="popover-title">@L["Mostrar só níveis altos"]</p>
+                            <SelectField Id="f-stat" Label="@L["Stat"]" Options="StatOptions" @bind-Value="_filterStat" />
+                            <CascadingValue Value="_filterErrors">
+                                <TextField Id="f-min" Label="@L["Nível mínimo"]" IsNumber="true" @bind-Value="_filterMin" />
+                            </CascadingValue>
+                            <button type="submit" class="btn btn-primary">@L["Aplicar filtro"]</button>
+                        </form>
+                    </ChildContent>
+                </Popover>
+                @if (View.IsActive || Preferences.Current.LibraryFilters.Count > 0)
+                {
+                    <Popover Id="saved-filters">
+                        <Button><Icon Name="star" />@L["Filtros salvos"]</Button>
+                        <ChildContent>
+                            @if (Preferences.Current.LibraryFilters.Count > 0)
+                            {
+                                <ul class="items flush">
+                                    @foreach (var filter in Preferences.Current.LibraryFilters)
+                                    {
+                                        <li @key="filter">
+                                            <button type="button" class="btn btn-ghost grow any" @onclick="() => UseFilterAsync(filter)">@filter.Name</button>
+                                            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Apagar o filtro {0}", filter.Name]" title="@L["Apagar"]" @onclick="() => RemoveFilter(filter)"><Icon Name="x" /></button>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            @if (View.IsActive)
+                            {
+                                <form class="stack-md" novalidate @onsubmit="SaveFilterAsync" @onsubmit:preventDefault>
+                                    <TextField Id="filter-name" Label="@L["Nome para os filtros atuais"]" @bind-Value="_filterName" />
+                                    <button type="submit" class="btn btn-outline">@L["Salvar filtros"]</button>
+                                </form>
+                            }
+                        </ChildContent>
+                    </Popover>
+                }
+                <div class="push wide-only">
+                    <Popover Id="columns">
+                        <Button><Icon Name="columns-3" />@L["Colunas"] <span class="num">@columns.Length<span class="sr-only"> @L["extras"]</span></span></Button>
+                        <ChildContent>
+                            <p class="popover-title">@L["Mostrar também"]</p>
+                            @foreach (var column in LibraryView.ExtraColumns)
+                            {
+                                <Check @key="column" Label="@View.ColumnName(column)" Value="columns.Contains(column)" ValueChanged="on => ShowColumn(column, on)" />
+                            }
+                        </ChildContent>
+                    </Popover>
+                </div>
+            </div>
+            @if (View.StatMinimums.Count > 0)
+            {
+                <ul class="row row-tight" aria-label="@L["Filtros de stat"]">
+                    @foreach (var (stat, min) in View.StatMinimums.ToArray())
+                    {
+                        <li @key="stat"><button type="button" class="btn btn-soft" @onclick="() => RemoveStatFilterAsync(stat)"><span class="sr-only">@L["Remover filtro:"] </span>@L["{0} {1} ou mais", Display.Stat(stat), min]<Icon Name="x" /></button></li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (_edits != null)
+        {
+            var changed = _edits.ChangedOf(all).Length;
+            <section class="card-line row row-between edit-bar" aria-label="@L["Edição de níveis"]">
+                <div>
+                    <p role="status" class="strong">@(changed == 0 ? L["Editando os níveis"] : L.Count(changed, "{0} criatura alterada, ainda não salva", "{0} criaturas alteradas, ainda não salvas"))</p>
+                    <p id="edit-help" class="muted">@L["Escreva selvagens+mutação, como 40+5. Enter vai para a linha de baixo."]</p>
+                </div>
+                <div class="row row-tight">
+                    <button type="button" class="btn btn-outline" @onclick="CancelEditAsync">@L["Cancelar"]</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveEditAsync">@L["Salvar níveis"]</button>
+                </div>
+            </section>
+        }
+        @if (selecting)
+        {
+            <BulkActions Creatures="checkedCreatures" Visible="list" />
+        }
+        <p role="status" class="sr-only">@(View.IsActive ? L["{0} de {1} criaturas", list.Length, all.Count] : null)</p>
+        @if (list.Length > 0)
+        {
+            @if (View.Sorts.Count > 0)
+            {
+                <div class="row card-line sort-line">
+                    <p>@L["Ordem: {0}", View.SortText]</p>
+                    <button type="button" class="btn btn-ghost muted" @onclick="ClearSortAsync">@L["Limpar ordem"]</button>
+                </div>
+            }
+            <div class="scroll-x" role="region" aria-label="@L["Tabela de criaturas"]" tabindex="@(columns.Length > 0 || editing ? 0 : null)">
+                <table class="table lib-table">
+                    <caption class="sr-only">@L["Criaturas da biblioteca, agrupadas por espécie"]</caption>
+                    <thead>
+                        <tr>
+                            @SortHeader(new SortKey(SortKey.Name), L["Criatura"], "pin")
+                            @SortHeader(new SortKey(SortKey.Level), L["Nível"], "end")
+                            @foreach (var s in Display.MainStats)
+                            {
+                                @SortHeader(SortKey.OfStat(s), Display.Stat(s), "end " + StatClass(s))
+                            }
+                            @SortHeader(new SortKey(SortKey.Potential), L["Potencial"], "end mid-only")
+                            @SortHeader(new SortKey(SortKey.Records), L["Recordes"], "end wide-only")
+                            @foreach (var column in columns)
+                            {
+                                <th scope="col" class="wide-only" @key="column">@View.ColumnName(column)</th>
+                            }
+                        </tr>
+                    </thead>
+                    @{
+                        var remaining = _max;
+                    }
+                    @foreach (var (species, creatures) in groups)
+                    {
+                        if (remaining <= 0) break;
+                        var shown = creatures.Take(remaining).ToArray();
+                        remaining -= shown.Length;
+                        <tbody @key="species">
+                            <tr class="group">
+                                <th scope="rowgroup" colspan="3">@Display.Species(species) <span class="muted num">@creatures.Length</span></th>
+                                @if (!editing)
+                                {
+                                    <td class="mid-only narrow-only"></td>
+                                }
+                                <td colspan="@(7 + columns.Length)" class="@(editing ? null : "wide-only")"></td>
+                            </tr>
+                            @foreach (var c in shown)
+                            {
+                                <CreatureRow @key="c.guid" Creature="c" Columns="columns" FocusStat="View.FocusStat" IsSelected="isSplit && c == selected && !selecting" OpensDialog="!State.IsRoomy && !selecting"
+                                             IsChecked="@(selecting ? View.Checked.Contains(c.guid) : null)" OnOpen="Open" Edits="_edits" OnEdit="StateHasChanged" />
+                            }
+                        </tbody>
+                    }
+                </table>
+            </div>
+            @if (list.Length > _max)
+            {
+                <div class="card-foot row row-between">
+                    <span class="muted">@L["{0} de {1} criaturas", _max, list.Length]</span>
+                    <button type="button" class="btn btn-outline" @onclick="() => _max += PageSize">@L["Mostrar mais"]</button>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty">
+                <h2>@(all.Count > 0 ? L["Nenhuma criatura encontrada"] : L["Sua biblioteca está vazia"])</h2>
+                <p>@(all.Count == 0 ? L["Adicione uma criatura para começar."] : State.Query.Length > 0 ? L["Nada corresponde a “{0}” com estes filtros.", State.Query] : L["Nenhuma criatura combina com estes filtros."])</p>
+                @if (all.Count == 0)
+                {
+                    <button type="button" class="btn btn-outline" @onclick="Actions.OpenLibraryAsync"><Icon Name="folder-open" />@L["Abrir uma biblioteca existente"]</button>
+                }
+            </div>
+        }
+        @if (View.IsActive)
+        {
+            <div class="card-foot"><button type="button" class="btn btn-outline" @onclick="ClearFiltersAsync">@L["Limpar busca e filtros"]</button></div>
+        }
+        @if (list.Length > 0)
+        {
+            <details class="card-foot">
+                <summary>@L["Como ler a tabela"]</summary>
+                <ul class="bullets">
+                    <li>@L["Os números são os níveis herdáveis: 45+2 são 45 selvagens e 2 de mutação. Fundo mais forte indica soma mais alta."]</li>
+                    <li>@L["A estrela marca o recorde da espécie na sua biblioteca, contando só os níveis selvagens."]</li>
+                    <li><strong>@L["Potencial"]</strong> @L["compara os níveis selvagens com os recordes da espécie. 100% seria ter todos. Só aparece quando há mais de uma criatura da espécie."]</li>
+                    <li>@L["Clique em um título para ordenar. A ordem anterior vira o desempate."]</li>
+                </ul>
+            </details>
+        }
+    </div>
+    @if (isSplit && selected != null)
+    {
+        <aside aria-label="@L["Detalhes da criatura"]"><div class="card"><div class="card-body"><CreatureDetails @key="selected.guid" Creature="selected" OnRemove="() => RemoveAsync(selected, list)" /></div></div></aside>
+    }
+</div>
+@if (_sheet && !State.IsRoomy && selected != null)
+{
+    <Dialog Id="creature-sheet" IsSheet="true" Title="@L["Detalhes da criatura"]" OnClose="() => _sheet = false" ReturnFocus="@($"[id='c-{selected.guid}']")">
+        <CreatureDetails Creature="selected" OnRemove="() => RemoveAsync(selected, list)" />
+    </Dialog>
+}
+
+@code {
+    private const int PageSize = 300;
+
+    private int _max = PageSize;
+    private bool _sheet;
+    /// <summary>Null: the levels are not edited now.</summary>
+    private LevelEdits _edits;
+    private int _filterStat = Display.MainStats[0];
+    private string _filterMin = string.Empty;
+    private string _filterName;
+    private IReadOnlyList<FieldError> _filterErrors = [];
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        // the filter could be a species of another library
+        if (View.Species != null && Library.Creatures.All(c => c.Species != View.Species)) View.Species = null;
+    }
+
+    private async Task EditAsync()
+    {
+        View.Checked = null;
+        _sheet = false;
+        _edits = new LevelEdits();
+        // the field is there after the next display
+        StateHasChanged();
+        await Task.Yield();
+        await Browser.FocusAsync("[data-levels]", "main h1");
+    }
+
+    private Task SaveEditAsync()
+    {
+        Actions.SaveLevels(_edits);
+        return CloseEditAsync();
+    }
+
+    private async Task CancelEditAsync()
+    {
+        if (!AskToDiscard(CloseEditAsync)) await CloseEditAsync();
+    }
+
+    private async Task CloseEditAsync()
+    {
+        _edits = null;
+        StateHasChanged();
+        await Task.Yield();
+        await Browser.FocusAsync("#edit-levels", "main h1");
+    }
+
+    /// <returns>False if nothing would get lost.</returns>
+    private bool AskToDiscard(Func<Task> action)
+    {
+        if (_edits == null || _edits.ChangedOf(Library.Creatures) is not { Length: > 0 } changed) return false;
+        State.Ask(new Question(L["Descartar as alterações?"], L.Count(changed.Length, "Os níveis que você mudou em {0} criatura ainda não foram salvos.", "Os níveis que você mudou em {0} criaturas ainda não foram salvos."), L["Descartar"], action));
+        return true;
+    }
+
+    private void ConfirmLeaving(LocationChangingContext context)
+    {
+        if (!AskToDiscard(() =>
+            {
+                _edits = null;
+                State.Go(context.TargetLocation);
+                return Task.CompletedTask;
+            })) return;
+        context.PreventNavigation();
+    }
+
+    private Task SelectAsync(bool select)
+    {
+        if (AskToDiscard(() => { _edits = null; return SelectAsync(select); })) return Task.CompletedTask;
+        _edits = null;
+        View.Checked = select ? [] : null;
+        return Task.CompletedTask;
+    }
+
+    private string StatClass(int stat) => stat == View.FocusStat || _edits != null ? "level" : "level wide-only";
+
+    private string FilterName(StatusFilter filter) => filter switch
+    {
+        StatusFilter.Available => L["Disponíveis"],
+        StatusFilter.Cryopod => L["Guardadas"],
+        StatusFilter.NotUsable => L["Fora de uso"],
+        _ => L["Todas"]
+    };
+
+    private StatCards.Item[] Cards(IReadOnlyList<Creature> all)
+    {
+        var available = all.Count(c => LibraryView.Matches(c, StatusFilter.Available));
+        return
+        [
+            new(L["Disponíveis"], available.ToString("N0", L.Culture), Names(all, StatusFilter.Available)),
+            new(L["Guardadas"], all.Count(c => LibraryView.Matches(c, StatusFilter.Cryopod)).ToString("N0", L.Culture), Names(all, StatusFilter.Cryopod)),
+            new(L["Fora de uso"], all.Count(c => LibraryView.Matches(c, StatusFilter.NotUsable)).ToString("N0", L.Culture), Names(all, StatusFilter.NotUsable)),
+            new(L["Fêmeas e machos"], L["{0} e {1}", all.Count(c => c.sex == Sex.Female).ToString("N0", L.Culture), all.Count(c => c.sex == Sex.Male).ToString("N0", L.Culture)], L["Para formar pares"])
+        ];
+    }
+
+    private string Names(IReadOnlyList<Creature> all, StatusFilter filter)
+    {
+        var names = all.Where(c => LibraryView.Matches(c, filter)).Select(c => c.name).ToArray();
+        return names.Length == 0 ? L["Nenhuma"] : names.Length > 3 ? L["{0} e mais {1}", string.Join(", ", names.Take(2)), names.Length - 2] : L.List(names);
+    }
+
+    private Option<Species>[] SpeciesOptions(IReadOnlyList<Creature> all) => all.Select(c => c.Species).Distinct()
+        .OrderBy(s => Display.Species(s), StringComparer.CurrentCultureIgnoreCase).Select(s => new Option<Species>(s, Display.Species(s)))
+        .Prepend(new Option<Species>(null, L["Todas as espécies"])).ToArray();
+
+    private Option<Sex?>[] SexOptions => [new(null, L["Todos os sexos"]), new(Sex.Female, L["Fêmea"]), new(Sex.Male, L["Macho"]), new(Sex.Unknown, L["Sexo não informado"])];
+
+    private Option<string>[] TagOptions(IReadOnlyList<Creature> all) => all.Where(c => c.tags != null).SelectMany(c => c.tags).Distinct().Order()
+        .Select(t => new Option<string>(t, t)).Prepend(new Option<string>(null, L["Todas"])).ToArray();
+
+    private Option<int>[] StatOptions => Display.MainStats.Select(s => new Option<int>(s, Display.Stat(s))).ToArray();
+
+    private RenderFragment SortHeader(SortKey key, string label, string css) => __builder =>
+    {
+        var index = View.Sorts.FindIndex(s => s.Key == key);
+        var descending = index >= 0 && View.Sorts[index].Descending;
+        <th scope="col" class="@css" aria-sort="@(index == 0 ? descending ? "descending" : "ascending" : null)">
+            <button type="button" class="sort" id="@SortId(key)" @onclick="() => SortBy(key)">@label@if (index >= 0) { <Icon Name="@(descending ? "arrow-down" : "arrow-up")" /> }</button>
+        </th>
+    };
+
+    private static string SortId(SortKey key) => key.Stat >= 0 ? "sort-" + key.Stat : "sort-" + key.Column;
+
+    private void SortBy(SortKey key)
+    {
+        View.SortBy(key);
+        Toaster.Say(L["Ordem: {0}", View.SortText]);
+    }
+
+    private async Task ClearSortAsync()
+    {
+        View.Sorts.Clear();
+        await Browser.FocusAsync("#sort-name");
+    }
+
+    private void CompareStat(int stat)
+    {
+        View.FocusStat = stat;
+        View.SortBy(SortKey.OfStat(stat), false);
+    }
+
+    private async Task SaveFilterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_filterName))
+        {
+            await Browser.FocusAsync("#filter-name");
+            return;
+        }
+        var filter = View.Save(_filterName.Trim());
+        _filterName = null;
+        Preferences.Update(p => p.LibraryFilters = [.. p.LibraryFilters.Where(f => f.Name != filter.Name), filter]);
+        await Browser.HidePopoverAsync("saved-filters");
+        Toaster.Show(L["Filtros salvos: {0}", filter.Name]);
+    }
+
+    private async Task UseFilterAsync(SavedFilter filter)
+    {
+        await Browser.HidePopoverAsync("saved-filters");
+        View.Use(filter);
+        Toaster.Say(L["Filtros usados: {0}", filter.Name]);
+    }
+
+    private void RemoveFilter(SavedFilter filter)
+    {
+        Preferences.Update(p => p.LibraryFilters.Remove(filter));
+        Toaster.ShowUndo(L["Filtro apagado: {0}", filter.Name], L["Desfazer: apagar o filtro"], () => { Preferences.Update(p => p.LibraryFilters.Add(filter)); return Task.CompletedTask; });
+    }
+
+    private void ShowColumn(string column, bool show) => Preferences.Update(p => p.LibraryColumns = show ? [.. p.LibraryColumns, column] : p.LibraryColumns.Where(c => c != column).ToList());
+
+    private async Task AddStatFilterAsync()
+    {
+        if (!Display.TryParse(_filterMin, out var min) || min < 0 || min % 1 != 0)
+        {
+            _filterErrors = [new FieldError("f-min", L["Informe um número inteiro"])];
+            await Browser.FocusAsync("#f-min");
+            return;
+        }
+        _filterErrors = [];
+        _filterMin = string.Empty;
+        View.StatMinimums[_filterStat] = (int)min;
+        await Browser.HidePopoverAsync("stat-filter");
+    }
+
+    private async Task RemoveStatFilterAsync(int stat)
+    {
+        View.StatMinimums.Remove(stat);
+        await Browser.FocusAsync("#stat-filter-button");
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        View.Clear();
+        await Browser.FocusAsync("#busca");
+    }
+
+    private void Open(Creature creature)
+    {
+        if (View.Checked != null)
+        {
+            if (!View.Checked.Remove(creature.guid)) View.Checked.Add(creature.guid);
+            return;
+        }
+        View.Select(creature.guid);
+        if (!State.IsRoomy) _sheet = true;
+    }
+
+    private async Task RemoveAsync(Creature creature, Creature[] list)
+    {
+        var index = Array.IndexOf(list, creature);
+        var next = list.ElementAtOrDefault(index + 1) ?? list.ElementAtOrDefault(index - 1);
+        _sheet = false;
+        Actions.Remove([creature]);
+        if (next != null) View.Select(next.guid);
+        await Browser.FocusAsync($"[id='c-{next?.guid}']", "main h1");
+    }
+
+    /// <summary>
+    /// Checks creatures with the same species and levels, except the first one.
+    /// </summary>
+    private Task FindDuplicatesAsync()
+    {
+        if (AskToDiscard(() => { _edits = null; return FindDuplicatesAsync(); })) return Task.CompletedTask;
+        _edits = null;
+        var duplicates = Library.Creatures.Where(c => c.levelsWild.Any(l => l > 0))
+            .GroupBy(c => (c.Species, string.Join(",", c.levelsWild), string.Join(",", c.levelsMutated ?? []), c.sex, c.name)).Where(g => g.Count() > 1).ToArray();
+        if (duplicates.Length == 0)
+        {
+            Toaster.Show(L["Nenhuma criatura repetida"], L["Não há criaturas com a mesma espécie, sexo, nome e níveis."]);
+            return Task.CompletedTask;
+        }
+        View.Checked = duplicates.SelectMany(g => g.OrderBy(c => c.addedToLibrary).Skip(1)).Select(c => c.guid).ToHashSet();
+        Toaster.Show(L.Count(View.Checked.Count, "{0} criatura repetida foi selecionada", "{0} criaturas repetidas foram selecionadas"), L["Confira antes de remover."]);
+        return Task.CompletedTask;
+    }
+
+    private async Task FromMenuAsync(Func<Task> action)
+    {
+        await Browser.HidePopoverAsync("library-more");
+        await action();
+    }
+}

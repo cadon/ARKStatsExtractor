@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ASB.Core/ASB.Core.csproj" />
+  <Project Path="ASB.UI/ASB.UI.csproj" />
+  <Project Path="ASB.Desktop/ASB.Desktop.csproj" />
+  <Project Path="ASB.DevHost/ASB.DevHost.csproj" />
+  <Project Path="ASB.Core.Tests/ASB.Core.Tests.csproj" />
+</Solution>

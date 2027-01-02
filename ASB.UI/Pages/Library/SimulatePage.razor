@@ -1,0 +1,251 @@
+@page "/biblioteca/simular"
+
+<PageHead Title="@L["Simular níveis"]" Lead="@L["Veja os valores de qualquer combinação ou descubra os pontos necessários para uma meta."]"><a class="btn btn-outline" href="biblioteca"><Icon Name="chevron-left" />@L["Biblioteca"]</a></PageHead>
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="stack-lg">
+        <div class="card card-pad stack-lg">
+            <SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="Use" />
+            <Choice Id="mode" Label="@L["O que você quer saber?"]" IsLarge="true" Options="Modes" Value="_goal" ValueChanged="@((bool g) => SetMode(g))" />
+            @if (_species != null)
+            {
+                <div class="fields">
+                    @if (_goal)
+                    {
+                        <NumberField Id="cap" Label="@L["Nível máximo da criatura"]" Min="1" Max="5000" Value="_cap" ValueChanged="v => { _cap = (int)v; Solve(); }" />
+                        <NumberField Id="dom-cap" Label="@L["Pontos para distribuir"]" Max="500" Value="_domCap" ValueChanged="v => { _domCap = (int)v; Solve(); }" />
+                    }
+                    else
+                    {
+                        <SelectField Id="origin" Label="@L["Origem"]" Options="Origins" Value="_origin" ValueChanged="@((CreatureOrigin o) => _origin = o)" />
+                        @if (_origin == CreatureOrigin.Tamed)
+                        {
+                            <NumberField Id="te" Label="@L["Eficácia (%)"]" Max="100" Decimals="1" Value="_effectiveness" ValueChanged="v => _effectiveness = v" />
+                        }
+                    }
+                    @if (_goal || _origin == CreatureOrigin.Bred)
+                    {
+                        <NumberField Id="imprint" Label="@L["Imprinting (%)"]" Max="1000" Decimals="1" Value="_imprinting" ValueChanged="v => { _imprinting = v; Solve(); }" />
+                    }
+                </div>
+                <table class="table table-plain level-table">
+                    <caption class="sr-only">@L["Níveis e valores por stat"]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Stat"]</th>
+                            <th scope="col">@L["Selvagens"]</th>
+                            @if (_goal)
+                            {
+                                <th scope="col">@L["Meta mínima"]</th>
+                                <th scope="col" class="end">@L["Pontos"]</th>
+                            }
+                            else
+                            {
+                                if (Library.IsAsa)
+                                {
+                                    <th scope="col">@L["Mutação"]</th>
+                                }
+                                <th scope="col">@L["Domados"]</th>
+                            }
+                            <th scope="col" class="end">@L["Valor"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Display.StatOrder.Where(s => s != Stats.Torpidity && _species.UsesStat(s)))
+                        {
+                            var stat = s;
+                            <tr @key="s">
+                                <th scope="row">@Display.Stat(s, _species)</th>
+                                <td><LevelInput Label="@L["{0}, selvagens", Display.Stat(s, _species)]" Value="_wild[stat]" ValueChanged="v => { _wild[stat] = v; Solve(); }" /></td>
+                                @if (_goal)
+                                {
+                                    <td><TargetInput Label="@L["Meta de {0}", Display.Stat(s, _species)]" IsPercentage="Stats.IsPercentage(s)" Value="_targets[stat]" ValueChanged="v => { _targets[stat] = v; Solve(); }" /></td>
+                                    <td class="end">@Points(stat)</td>
+                                    <td class="end">@(_solution?.Feasible == true ? Display.StatValue(s, _solution.Values[s]) : Display.StatValue(s, ValueOf(stat, 0, 0)))</td>
+                                }
+                                else
+                                {
+                                    if (Library.IsAsa)
+                                    {
+                                        <td><LevelInput Label="@L["{0}, mutação", Display.Stat(s, _species)]" Max="255" Value="_mutated[stat]" ValueChanged="v => _mutated[stat] = v" /></td>
+                                    }
+                                    <td><LevelInput Label="@L["{0}, domados", Display.Stat(s, _species)]" Value="_dom[stat]" ValueChanged="v => _dom[stat] = v" /></td>
+                                    <td class="end strong">@Display.StatValue(s, ValueOf(stat, _mutated[stat], _dom[stat]))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    @if (_species != null)
+    {
+        <aside aria-label="@L["Resultado"]">
+            <div class="card">
+                <div class="card-body stack">
+                    <h2 class="subtitle">@L["Resultado"]</h2>
+                    <div role="status">
+                        @if (!_goal)
+                        {
+                            <ul class="facts">
+                                <Fact Label="@L["Nível"]">@Display.Number(1 + _wild.Sum() + _mutated.Sum() + _dom.Sum())</Fact>
+                                <Fact Label="@L["Nível ao nascer"]">@Display.Number(1 + _wild.Sum() + _mutated.Sum())</Fact>
+                                <Fact Label="@L["Torpor"]">@Display.Number(ValueOf(Stats.Torpidity, 0, 0, _wild.Sum() + _mutated.Sum()))</Fact>
+                            </ul>
+                        }
+                        else if (_solving)
+                        {
+                            <p>@L["Calculando…"]</p>
+                        }
+                        else if (_targets.All(t => t <= 0))
+                        {
+                            <p class="muted">@L["Informe a meta de pelo menos um stat."]</p>
+                        }
+                        else if (_tooMany)
+                        {
+                            <AlertBox Tone="warn">@L["Informe a meta de até {0} stats por vez.", MaxTargets]</AlertBox>
+                        }
+                        else if (_solution?.Feasible == true)
+                        {
+                            <ul class="facts">
+                                <Fact Label="@L["Nível total"]">@Display.Number(_solution.TotalLevel)</Fact>
+                                <Fact Label="@L["Pontos usados"]">@L["{0} de {1}", _solution.TotalDomesticLevels, _domCap]</Fact>
+                                <Fact Label="@L["Níveis de mutação"]">@_solution.MutationLevels.Sum()</Fact>
+                            </ul>
+                        }
+                        else
+                        {
+                            <AlertBox Tone="warn">@L["Não dá para chegar a essa meta com estes limites."]</AlertBox>
+                        }
+                    </div>
+                    @if (!_goal)
+                    {
+                        <button type="button" class="btn btn-outline btn-full" @onclick="AddAsync"><Icon Name="plus" />@L["Adicionar à biblioteca"]</button>
+                        <button type="button" class="btn btn-ghost btn-full" @onclick="CopySpawn"><Icon Name="copy" />@L["Copiar comando para criar selvagem"]</button>
+                    }
+                </div>
+            </div>
+        </aside>
+    }
+</div>
+
+@code {
+    private const int MaxTargets = 4;
+
+    private readonly int[] _wild = new int[Stats.StatsCount];
+    private readonly int[] _mutated = new int[Stats.StatsCount];
+    private readonly int[] _dom = new int[Stats.StatsCount];
+    private readonly double[] _targets = new double[Stats.StatsCount];
+    private Species _species;
+    private bool _goal;
+    private CreatureOrigin _origin = CreatureOrigin.Bred;
+    private double _effectiveness = 100;
+    private double _imprinting = 100;
+    private int _cap;
+    private int _domCap;
+    private LevelSolverResult _solution;
+    private bool _solving;
+    private bool _tooMany;
+    private CancellationTokenSource _cancel;
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private AddFlow Flow { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private CreatureExchangeService Exchange { get; set; }
+
+    [SupplyParameterFromQuery(Name = "criatura")] private Guid? Creature { get; set; }
+
+    private Option<bool>[] Modes => [new(false, L["Os valores destes níveis"], L["Informe os níveis e veja os stats"]), new(true, L["Os níveis para uma meta"], L["Informe os valores que você quer"])];
+
+    private Option<CreatureOrigin>[] Origins => [new(CreatureOrigin.Wild, L["Selvagem"]), new(CreatureOrigin.Tamed, L["Domada"]), new(CreatureOrigin.Bred, L["Criada por você"])];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _cap = Library.Current.maxServerLevel > 0 ? Library.Current.maxServerLevel : 1000;
+        _domCap = Library.Current.maxDomLevel;
+        var creature = Library.Creatures.FirstOrDefault(c => c.guid == Creature);
+        _species = creature?.Species ?? View.Species ?? Library.Creatures.FirstOrDefault()?.Species;
+        if (creature == null) return;
+        for (var s = 0; s < Stats.StatsCount; s++)
+        {
+            if (s == Stats.Torpidity) continue;
+            _wild[s] = Math.Max(0, creature.levelsWild[s]);
+            _mutated[s] = creature.levelsMutated?[s] ?? 0;
+            _dom[s] = creature.levelsDom?[s] ?? 0;
+        }
+        _origin = Display.OriginOf(creature);
+        _effectiveness = Math.Round(Math.Max(0, creature.tamingEff) * 100, 1);
+        _imprinting = Math.Round(creature.imprintingBonus * 100, 1);
+    }
+
+    private void Use(Species species)
+    {
+        _species = species;
+        for (var s = 0; s < Stats.StatsCount; s++)
+            if (!species.UsesStat(s)) (_wild[s], _mutated[s], _dom[s], _targets[s]) = (0, 0, 0, 0);
+        Solve();
+    }
+
+    private void SetMode(bool goal)
+    {
+        _goal = goal;
+        Solve();
+    }
+
+    private double ValueOf(int stat, int mutated, int dom, int? wild = null) => StatValueCalculation.CalculateValue(_species, stat, wild ?? _wild[stat], mutated, dom, _goal || _origin != CreatureOrigin.Wild,
+        !_goal && _origin == CreatureOrigin.Tamed ? _effectiveness / 100 : 1, _goal || _origin == CreatureOrigin.Bred ? _imprinting / 100 : 0);
+
+    private string Points(int stat) => _solution?.Feasible != true ? "–"
+        : _solution.MutationLevels[stat] > 0 ? L["{0}, mais {1} de mutação", _solution.DomesticLevels[stat], _solution.MutationLevels[stat]] : _solution.DomesticLevels[stat].ToString();
+
+    /// <summary>
+    /// The number of combinations grows quickly with the number of stats, so it is calculated in the background.
+    /// </summary>
+    private async void Solve()
+    {
+        if (!_goal || _species == null) return;
+        _cancel?.Cancel();
+        _solution = null;
+        var active = _targets.Count(t => t > 0);
+        _tooMany = active > MaxTargets;
+        if (active == 0 || _tooMany) return;
+
+        var cancel = _cancel = new CancellationTokenSource();
+        var request = new LevelSolverRequest
+        {
+            Species = _species, LevelCap = _cap, MaxDomesticLevels = _domCap, MaxMutationLevelPerStat = Library.IsAsa ? 255 : 0, ImprintingBonus = _imprinting / 100, WildLevels = _wild.ToArray(),
+            StatTargets = _targets.Select(t => new LevelStatTarget { TargetValue = t }).ToArray()
+        };
+        _solving = true;
+        try
+        {
+            var solution = await Task.Run(() => LevelAllocationSolver.Solve(request, cancel.Token));
+            if (cancel.IsCancellationRequested) return;
+            _solution = solution;
+            _solving = false;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException) { /* the input was changed again */ }
+    }
+
+    private Creature NewCreature()
+    {
+        var wild = _wild.ToArray();
+        wild[Stats.Torpidity] = _wild.Sum() + _mutated.Sum();
+        return new Creature(_species, string.Empty, levelsWild: wild, levelsDom: _dom.ToArray(), levelsMutated: _mutated.ToArray(),
+            tamingEff: _origin switch { CreatureOrigin.Wild => -3, CreatureOrigin.Tamed => _effectiveness / 100, _ => 1 }, isBred: _origin == CreatureOrigin.Bred, imprinting: _origin == CreatureOrigin.Bred ? _imprinting / 100 : 0,
+            levelStep: Library.Current.getWildLevelStep()) { guid = Guid.NewGuid() };
+    }
+
+    private Task AddAsync() => State.GuardAsync(() =>
+    {
+        Flow.Use(NewCreature());
+        State.Go("/adicionar/salvar");
+        return Task.CompletedTask;
+    });
+
+    private void CopySpawn() => Actions.CopyCommand(Exchange.WildSpawnCommand(_species, 1 + _wild.Sum()));
+
+    protected override void Dispose(bool disposing) => _cancel?.Cancel();
+}

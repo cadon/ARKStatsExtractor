@@ -1,0 +1,198 @@
+@using static ARKBreedingStats.Library.ExportImportCreatures
+@{
+    var p = Preferences.Current;
+    var backups = Library.Backups();
+    var recent = p.RecentLibraries.Where(r => !string.Equals(r, Library.FilePath, StringComparison.OrdinalIgnoreCase)).ToArray();
+}
+<div class="card card-pad stack">
+    <div>
+        <h2 class="subtitle any">@Library.Name</h2>
+        <p class="muted any">@Library.FilePath</p>
+        <p class="muted">@L["Salva sozinha a cada mudança. O arquivo também abre no aplicativo original."]</p>
+    </div>
+    <div class="row">
+        <button type="button" class="btn btn-outline" @onclick="Actions.OpenLibraryAsync"><Icon Name="folder-open" />@L["Abrir biblioteca"]</button>
+        <button type="button" class="btn btn-outline" @onclick="() => _newGame = Library.Current.Game"><Icon Name="plus" />@L["Criar biblioteca"]</button>
+        <button type="button" class="btn btn-outline" @onclick="Actions.SaveLibraryAsAsync"><Icon Name="save" />@L["Salvar em outro lugar"]</button>
+        <button type="button" class="btn btn-outline" @onclick="Actions.MergeLibraryAsync"><Icon Name="git-fork" />@L["Juntar com outra"]</button>
+        <button type="button" class="btn btn-ghost" @onclick="() => Desktop.ShowFolder(Library.FilePath)"><Icon Name="external-link" />@L["Mostrar na pasta"]</button>
+    </div>
+</div>
+@if (recent.Length > 0)
+{
+    <div class="card">
+        <div class="card-line"><h2 class="subtitle">@L["Abertas antes"]</h2></div>
+        <ul class="items">
+            @foreach (var path in recent)
+            {
+                <li @key="path">
+                    <div class="grow"><p class="strong any">@Path.GetFileNameWithoutExtension(path)</p><p class="muted small any">@path</p></div>
+                    <button type="button" class="btn btn-outline" aria-label="@L["Abrir {0}", Path.GetFileNameWithoutExtension(path)]" @onclick="() => Actions.OpenRecentAsync(path)">@L["Abrir"]</button>
+                </li>
+            }
+        </ul>
+    </div>
+}
+<div class="card">
+    <div class="card-line row row-end row-between">
+        <div>
+            <h2 class="subtitle">@L["Backups"]</h2>
+            <p class="muted">@L["Uma cópia é guardada antes de gravar, no máximo uma por hora de uso."]</p>
+        </div>
+        <NumberField Id="backup-count" Label="@L["Quantos guardar"]" Min="1" Max="1000" Value="p.BackupCount" ValueChanged="v => Preferences.Update(x => x.BackupCount = (int)v)" />
+    </div>
+    @if (backups.Count == 0)
+    {
+        <div class="empty"><p>@L["Ainda não há backups. O primeiro é feito na próxima gravação."]</p></div>
+    }
+    else
+    {
+        <ul class="items">
+            @foreach (var b in _all ? backups : backups.Take(5))
+            {
+                <li @key="b.FullName">
+                    <div class="grow"><p>@Display.Date(b.LastWriteTime)</p><p class="muted small">@L["{0} KB", Display.Number(Math.Ceiling(b.Length / 1024d), 0)]</p></div>
+                    <button type="button" class="btn btn-outline" aria-label="@L["Restaurar o backup de {0}", Display.Date(b.LastWriteTime)]" @onclick="() => _restore = b"><Icon Name="undo-2" />@L["Restaurar"]</button>
+                </li>
+            }
+        </ul>
+        @if (backups.Count > 5 && !_all)
+        {
+            <div class="card-foot"><button type="button" class="btn btn-ghost" @onclick="() => _all = true">@L["Mostrar os {0}", backups.Count]</button></div>
+        }
+    }
+</div>
+<div class="card card-pad stack-md">
+    <Choice Id="regions" Label="@L["Regiões de cor exibidas"]" Options="Regions" Value="p.ColorRegions" ValueChanged="@((ColorRegions r) => UseRegions(r))" />
+</div>
+<LevelColorsCard />
+<div class="card card-pad stack-md">
+    <div>
+        <h2 class="subtitle">@L["Colunas da tabela para planilhas"]</h2>
+        <p class="muted">@L["Usadas em “Copiar tabela” e “Salvar tabela”, na Biblioteca."]</p>
+    </div>
+    <div class="checks">
+        @foreach (var field in TableFields)
+        {
+            <Check @key="field" Id="@("field-" + field)" Label="@NameOf(field)" Value="ChosenFields.Contains(field)" ValueChanged="v => ChooseField(field, v)" />
+        }
+    </div>
+    @if (p.TableFields.Count > 0)
+    {
+        <div><button type="button" class="btn btn-ghost" @onclick="() => Preferences.Update(x => x.TableFields = [])"><Icon Name="undo-2" />@L["Voltar ao padrão"]</button></div>
+    }
+</div>
+<div class="card card-pad stack-md">
+    <div>
+        <h2 class="subtitle">@L["Stats que contam como recorde"]</h2>
+        <p class="muted">@L["Usados para destacar as melhores criaturas."]</p>
+    </div>
+    <div class="checks">
+        @foreach (var s in Display.StatOrder.Where(s => s != Stats.Torpidity))
+        {
+            <Check @key="s" Id="@("considered-" + s)" Label="@Display.Stat(s)" Value="p.ConsideredStats.Contains(s)" ValueChanged="v => Consider(s, v)" />
+        }
+    </div>
+    <Check Id="useless" Label="@L["Contar também stats sem utilidade para a espécie"]" Hint="@L["Por exemplo, oxigênio em criaturas que respiram na água."]" Value="p.RecordsOfUselessStats" ValueChanged="CountUseless" />
+</div>
+@if (_newGame != null)
+{
+    <Dialog Id="new-library" Title="@L["Criar biblioteca"]" OnClose="() => _newGame = null">
+        <ChildContent>
+            <Choice Id="new-game" Label="@L["Jogo"]" Options="Games" Value="_newGame" ValueChanged="@((string g) => _newGame = g)" />
+            <Check Id="new-server" Label="@L["Usar a configuração de servidor desta biblioteca"]" Hint="@L["Senão, valem os multiplicadores dos servidores oficiais."]" Value="p.NewLibraryKeepsServer" ValueChanged="v => Preferences.Update(x => x.NewLibraryKeepsServer = v)" />
+        </ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _newGame = null">@L["Cancelar"]</button>
+            <button type="button" class="btn btn-primary" @onclick="CreateAsync">@L["Escolher onde salvar"]</button>
+        </Actions>
+    </Dialog>
+}
+@if (_restore is { } backup)
+{
+    <Dialog Id="restore" Title="@L["Restaurar este backup?"]" OnClose="() => _restore = null">
+        <ChildContent><p>@L["A biblioteca volta a ficar como em {0}. A versão atual é guardada como outro backup.", Display.Date(backup.LastWriteTime)]</p></ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _restore = null">@L["Cancelar"]</button>
+            <button type="button" class="btn btn-primary" @onclick="() => { _restore = null; Actions.RestoreBackup(backup.FullName); }">@L["Restaurar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private bool _all;
+    private FileInfo _restore;
+    private string _newGame;
+
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private static readonly Option<string>[] Games = [new(Ark.Asa, "Survival Ascended"), new(Ark.Ase, "Survival Evolved")];
+
+    private Task CreateAsync()
+    {
+        var game = _newGame;
+        _newGame = null;
+        return Actions.NewLibraryAsync(game, Preferences.Current.NewLibraryKeepsServer);
+    }
+
+    private static readonly TableExportFields[] TableFields = Enum.GetValues<TableExportFields>();
+
+    private Option<ColorRegions>[] Regions => [new(ColorRegions.Used, L["As que a espécie usa"]), new(ColorRegions.Visible, L["Só as visíveis no jogo"]), new(ColorRegions.All, L["Todas as seis"])];
+
+    private TableExportFields[] ChosenFields => Preferences.Current.TableFields.Count == 0 ? CreatureExchangeService.DefaultTableFields.ToArray()
+        : Preferences.Current.TableFields.Select(f => Enum.TryParse<TableExportFields>(f, out var chosen) ? chosen : (TableExportFields)(-1)).ToArray();
+
+    private void ChooseField(TableExportFields field, bool chosen)
+    {
+        // a table needs at least one column, no chosen column means the default
+        var fields = TableFields.Where(f => f == field ? chosen : ChosenFields.Contains(f)).Select(f => f.ToString()).ToList();
+        if (fields.Count > 0) Preferences.Update(p => p.TableFields = fields);
+        else StateHasChanged();
+    }
+
+    private string NameOf(TableExportFields field) => field switch
+    {
+        TableExportFields.Species => L["Espécie"],
+        TableExportFields.SpeciesLongName => L["Espécie com variante e mod"],
+        TableExportFields.Name => L["Nome"],
+        TableExportFields.Sex => L["Sexo"],
+        TableExportFields.Owner => L["Dono"],
+        TableExportFields.Tribe => L["Tribo"],
+        TableExportFields.WildLevels => L["Níveis selvagens"],
+        TableExportFields.DomLevels => L["Níveis domados"],
+        TableExportFields.MutationLevels => L["Níveis de mutação"],
+        TableExportFields.BreedingValues => L["Valores ao nascer"],
+        TableExportFields.CurrentValues => L["Valores atuais"],
+        TableExportFields.IdInGame => L["Identificação no jogo"],
+        TableExportFields.ParentIds => L["Identificação dos pais"],
+        TableExportFields.ParentNames => L["Nomes dos pais"],
+        TableExportFields.MutationCount => L["Número de mutações"],
+        TableExportFields.Fertility => L["Fertilidade"],
+        TableExportFields.Notes => L["Anotações"],
+        TableExportFields.ColorIds => L["Números das cores"],
+        TableExportFields.ColorNames => L["Nomes das cores"],
+        TableExportFields.ServerName => L["Servidor"],
+        TableExportFields.AddedToLibrary => L["Data em que foi adicionada"],
+        TableExportFields.CreatureStatus => L["Situação"],
+        _ => field.ToString()
+    };
+
+    private void UseRegions(ColorRegions regions)
+    {
+        Preferences.Update(p => p.ColorRegions = regions);
+        Library.Refresh();
+    }
+
+    private void CountUseless(bool count)
+    {
+        Preferences.Update(p => p.RecordsOfUselessStats = count);
+        Library.Refresh();
+    }
+
+    private void Consider(int stat, bool consider)
+    {
+        Preferences.Update(p => p.ConsideredStats = p.ConsideredStats.Where(s => s != stat).Concat(consider ? [stat] : []).Order().ToList());
+        Library.Refresh();
+    }
+}

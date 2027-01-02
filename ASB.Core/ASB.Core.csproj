@@ -1,0 +1,174 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Calculation, data and import of ARK Smart Breeding without user interface.
+    The files are linked, not moved: the original application keeps compiling them, and updates of the original project can be merged without conflicts.
+    List each file explicitly, so a new file of the original application is never included by accident.
+    What the linked files expect from the user interface of the original application is provided in the folder Compatibility.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ARKBreedingStats</RootNamespace>
+    <AssemblyName>ASB.Core</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NeutralLanguage>en</NeutralLanguage>
+    <Original>..\ARKBreedingStats\</Original>
+    <!-- warnings of the linked files -->
+    <NoWarn>$(NoWarn);CS0168;CS0169;CS0649;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="JInt" Version="4.0.1" />
+    <PackageReference Include="FluentFTP" Version="51.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArkSavegameToolkit\SavegameToolkitAdditions\SavegameToolkitAdditions.csproj" />
+    <ProjectReference Include="..\ArkSavegameToolkit\SavegameToolkit\SavegameToolkit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ASB.Core.Tests" />
+    <InternalsVisibleTo Include="ASB.UI" />
+  </ItemGroup>
+
+  <!-- Calculation -->
+  <ItemGroup>
+    <Compile Include="$(Original)Ark.cs" Link="Original\Ark.cs" />
+    <Compile Include="$(Original)Extraction.cs" Link="Original\Extraction.cs" />
+    <Compile Include="$(Original)StatResult.cs" Link="Original\StatResult.cs" />
+    <Compile Include="$(Original)Stats.cs" Link="Original\Stats.cs" />
+    <Compile Include="$(Original)miscClasses\ValueMinMax.cs" Link="Original\miscClasses\ValueMinMax.cs" />
+    <Compile Include="$(Original)Taming.cs" Link="Original\Taming.cs" />
+    <Compile Include="$(Original)Kibbles.cs" Link="Original\Kibbles.cs" />
+    <Compile Include="$(Original)species\Kibble.cs" Link="Original\species\Kibble.cs" />
+    <Compile Include="$(Original)raising\Raising.cs" Link="Original\raising\Raising.cs" />
+    <Compile Include="$(Original)uiControls\Trough.cs" Link="Original\uiControls\Trough.cs" />
+    <Compile Include="$(Original)leveling\LevelAllocationSolver.cs" Link="Original\leveling\LevelAllocationSolver.cs" />
+  </ItemGroup>
+
+  <!-- Species and game values -->
+  <ItemGroup>
+    <Compile Include="$(Original)species\ARKColor.cs" Link="Original\species\ARKColor.cs" />
+    <Compile Include="$(Original)species\ARKColors.cs" Link="Original\species\ARKColors.cs" />
+    <Compile Include="$(Original)species\BreedingData.cs" Link="Original\species\BreedingData.cs" />
+    <Compile Include="$(Original)species\BreedingPair.cs" Link="Original\species\BreedingPair.cs" />
+    <Compile Include="$(Original)species\CanHaveWildLevelExceptions.cs" Link="Original\species\CanHaveWildLevelExceptions.cs" />
+    <Compile Include="$(Original)species\ColorPattern.cs" Link="Original\species\ColorPattern.cs" />
+    <Compile Include="$(Original)species\ColorRegion.cs" Link="Original\species\ColorRegion.cs" />
+    <Compile Include="$(Original)species\CreatureColors.cs" Link="Original\species\CreatureColors.cs" />
+    <Compile Include="$(Original)species\Species.cs" Link="Original\species\Species.cs" />
+    <Compile Include="$(Original)species\SpeciesStat.cs" Link="Original\species\SpeciesStat.cs" />
+    <Compile Include="$(Original)species\TamingData.cs" Link="Original\species\TamingData.cs" />
+    <Compile Include="$(Original)species\TamingFood.cs" Link="Original\species\TamingFood.cs" />
+    <Compile Include="$(Original)species\Troodonism.cs" Link="Original\species\Troodonism.cs" />
+    <Compile Include="$(Original)multiplierTesting\SpeciesStatsExtractor.cs" Link="Original\multiplierTesting\SpeciesStatsExtractor.cs" />
+    <Compile Include="$(Original)multiplierTesting\TaTmSolver.cs" Link="Original\multiplierTesting\TaTmSolver.cs" />
+    <Compile Include="$(Original)testCases\ExtractionTestCase.cs" Link="Original\testCases\ExtractionTestCase.cs" />
+    <Compile Include="$(Original)testCases\ExtractionTestCases.cs" Link="Original\testCases\ExtractionTestCases.cs" />
+    <Compile Include="$(Original)values\ServerMultipliers.cs" Link="Original\values\ServerMultipliers.cs" />
+    <Compile Include="$(Original)values\ServerMultipliersPresets.cs" Link="Original\values\ServerMultipliersPresets.cs" />
+    <Compile Include="$(Original)values\TamingFoodData.cs" Link="Original\values\TamingFoodData.cs" />
+    <Compile Include="$(Original)values\Values.cs" Link="Original\values\Values.cs" />
+    <Compile Include="$(Original)values\ValuesFile.cs" Link="Original\values\ValuesFile.cs" />
+    <Compile Include="$(Original)mods\Mod.cs" Link="Original\mods\Mod.cs" />
+    <Compile Include="$(Original)mods\ModInfo.cs" Link="Original\mods\ModInfo.cs" />
+    <Compile Include="$(Original)mods\ModsManifest.cs" Link="Original\mods\ModsManifest.cs" />
+    <Compile Include="$(Original)mods\HandleUnknownMods.cs" Link="Original\mods\HandleUnknownMods.cs" />
+    <Compile Include="$(Original)Traits\CreatureTrait.cs" Link="Original\Traits\CreatureTrait.cs" />
+    <Compile Include="$(Original)Traits\TraitDefinition.cs" Link="Original\Traits\TraitDefinition.cs" />
+  </ItemGroup>
+
+  <!-- Library -->
+  <ItemGroup>
+    <Compile Include="$(Original)library\Creature.cs" Link="Original\library\Creature.cs" />
+    <Compile Include="$(Original)library\CreatureCollection.cs" Link="Original\library\CreatureCollection.cs" />
+    <Compile Include="$(Original)library\CreatureValues.cs" Link="Original\library\CreatureValues.cs" />
+    <Compile Include="$(Original)library\DummyCreatures.cs" Link="Original\library\DummyCreatures.cs" />
+    <Compile Include="$(Original)library\LevelColorStatusFlags.cs" Link="Original\library\LevelColorStatusFlags.cs" />
+    <Compile Include="$(Original)library\Note.cs" Link="Original\library\Note.cs" />
+    <Compile Include="$(Original)library\Player.cs" Link="Original\library\Player.cs" />
+    <Compile Include="$(Original)library\TopLevels.cs" Link="Original\library\TopLevels.cs" />
+    <Compile Include="$(Original)library\Tribe.cs" Link="Original\library\Tribe.cs" />
+    <Compile Include="$(Original)IncubationTimerEntry.cs" Link="Original\IncubationTimerEntry.cs" />
+    <Compile Include="$(Original)TimerListEntry.cs" Link="Original\TimerListEntry.cs" />
+    <Compile Include="$(Original)FileService.cs" Link="Original\FileService.cs" />
+  </ItemGroup>
+
+  <!-- Breeding -->
+  <ItemGroup>
+    <Compile Include="$(Original)BreedingPlanning\BreedingScore.cs" Link="Original\BreedingPlanning\BreedingScore.cs" />
+    <Compile Include="$(Original)BreedingPlanning\ColorGroup.cs" Link="Original\BreedingPlanning\ColorGroup.cs" />
+    <Compile Include="$(Original)BreedingPlanning\ColorPattern.cs" Link="Original\BreedingPlanning\ColorPattern.cs" />
+    <Compile Include="$(Original)BreedingPlanning\CurrentBreedingPair.cs" Link="Original\BreedingPlanning\CurrentBreedingPair.cs" />
+    <Compile Include="$(Original)BreedingPlanning\Score.cs" Link="Original\BreedingPlanning\Score.cs" />
+  </ItemGroup>
+
+  <!-- Import -->
+  <ItemGroup>
+    <Compile Include="$(Original)importExported\ImportExported.cs" Link="Original\importExported\ImportExported.cs" />
+    <Compile Include="$(Original)importExportGun\ExportGunCreatureFile.cs" Link="Original\importExportGun\ExportGunCreatureFile.cs" />
+    <Compile Include="$(Original)importExportGun\ExportGunFileExtensions.cs" Link="Original\importExportGun\ExportGunFileExtensions.cs" />
+    <Compile Include="$(Original)importExportGun\ExportGunServerFile.cs" Link="Original\importExportGun\ExportGunServerFile.cs" />
+    <Compile Include="$(Original)importExportGun\ImportExportGun.cs" Link="Original\importExportGun\ImportExportGun.cs" />
+    <Compile Include="$(Original)importExportGun\ReadExportFile.cs" Link="Original\importExportGun\ReadExportFile.cs" />
+    <Compile Include="$(Original)ImportSavegame.cs" Link="Original\ImportSavegame.cs" />
+    <Compile Include="$(Original)library\ArkConsoleCommands.cs" Link="Original\library\ArkConsoleCommands.cs" />
+    <Compile Include="$(Original)library\ExportImportCreatures.cs" Link="Original\library\ExportImportCreatures.cs" />
+    <Compile Include="$(Original)utils\ArkInstallationPath.cs" Link="Original\utils\ArkInstallationPath.cs" />
+    <Compile Include="$(Original)settings\ATImportExportedFolderLocation.cs" Link="Original\settings\ATImportExportedFolderLocation.cs" />
+  </ItemGroup>
+
+  <!-- Reading the screen of the game -->
+  <ItemGroup>
+    <Compile Include="$(Original)DiceCoefficient.cs" Link="Original\DiceCoefficient.cs" />
+    <Compile Include="$(Original)ocr\HammingWeight.cs" Link="Original\ocr\HammingWeight.cs" />
+    <Compile Include="$(Original)ocr\OCRTemplate.cs" Link="Original\ocr\OCRTemplate.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\Boolean2DimArrayConverter.cs" Link="Original\ocr\PatternMatching\Boolean2DimArrayConverter.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\Coords.cs" Link="Original\ocr\PatternMatching\Coords.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\CoordsData.cs" Link="Original\ocr\PatternMatching\CoordsData.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\ImageUtils.cs" Link="Original\ocr\PatternMatching\ImageUtils.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\OcrUtils.cs" Link="Original\ocr\PatternMatching\OcrUtils.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\Pattern.cs" Link="Original\ocr\PatternMatching\Pattern.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\PatternOcr.cs" Link="Original\ocr\PatternMatching\PatternOcr.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\RecognitionPatterns.cs" Link="Original\ocr\PatternMatching\RecognitionPatterns.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\RecognizedCharData.cs" Link="Original\ocr\PatternMatching\RecognizedCharData.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\TextData.cs" Link="Original\ocr\PatternMatching\TextData.cs" />
+    <Compile Include="$(Original)ocr\PatternMatching\TrainingSettings.cs" Link="Original\ocr\PatternMatching\TrainingSettings.cs" />
+  </ItemGroup>
+
+  <!-- Options and names -->
+  <ItemGroup>
+    <Compile Include="$(Original)SpeciesOptions\ColorOptions.cs" Link="Original\SpeciesOptions\ColorOptions.cs" />
+    <Compile Include="$(Original)SpeciesOptions\SpeciesOptionBase.cs" Link="Original\SpeciesOptions\SpeciesOptionBase.cs" />
+    <Compile Include="$(Original)SpeciesOptions\SpeciesOptionsBase.cs" Link="Original\SpeciesOptions\SpeciesOptionsBase.cs" />
+    <Compile Include="$(Original)SpeciesOptions\ColorSettings\WantedRegionColors.cs" Link="Original\SpeciesOptions\ColorSettings\WantedRegionColors.cs" />
+    <Compile Include="$(Original)SpeciesOptions\TopStatsSettings\ConsiderTopStats.cs" Link="Original\SpeciesOptions\TopStatsSettings\ConsiderTopStats.cs" />
+    <Compile Include="$(Original)NamePatterns\JavaScriptNamePattern.cs" Link="Original\NamePatterns\JavaScriptNamePattern.cs" />
+    <Compile Include="$(Original)NamePatterns\NameList.cs" Link="Original\NamePatterns\NameList.cs" />
+    <Compile Include="$(Original)NamePatterns\NamePattern.cs" Link="Original\NamePatterns\NamePattern.cs" />
+    <Compile Include="$(Original)NamePatterns\NamePatternFunctions.cs" Link="Original\NamePatterns\NamePatternFunctions.cs" />
+    <Compile Include="$(Original)NamePatterns\PatternTemplate.cs" Link="Original\NamePatterns\PatternTemplate.cs" />
+    <Compile Include="$(Original)NamePatterns\PatternTemplates.cs" Link="Original\NamePatterns\PatternTemplates.cs" />
+    <Compile Include="$(Original)NamePatterns\TokenModel.cs" Link="Original\NamePatterns\TokenModel.cs" />
+  </ItemGroup>
+
+  <!-- Helpers -->
+  <ItemGroup>
+    <Compile Include="$(Original)utils\Convert32.cs" Link="Original\utils\Convert32.cs" />
+    <Compile Include="$(Original)utils\ExceptionMessages.cs" Link="Original\utils\ExceptionMessages.cs" />
+    <Compile Include="$(Original)utils\Hashes.cs" Link="Original\utils\Hashes.cs" />
+    <Compile Include="$(Original)utils\JsonUtils.cs" Link="Original\utils\JsonUtils.cs" />
+    <Compile Include="$(Original)utils\NaturalComparer.cs" Link="Original\utils\NaturalComparer.cs" />
+  </ItemGroup>
+
+  <!-- Game values and translations of the original application -->
+  <ItemGroup>
+    <None Include="$(Original)json\**" LinkBase="json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(Original)local\strings*.resx" Link="local\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
