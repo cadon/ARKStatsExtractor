@@ -18,4 +18,8 @@
     <ProjectReference Include="..\ASB-Updater\ASB Updater.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Reference\Data\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

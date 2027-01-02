@@ -1,0 +1,47 @@
+@page "/configuracoes"
+@page "/configuracoes/{Tab}"
+
+<PageHead Title="@L["Configurações"]" Lead="@L["As mudanças valem na hora."]">
+    @if (Flow.InProgress)
+    {
+        <a class="btn btn-primary" href="@Flow.Path.TrimStart('/')">@L["Voltar à criatura"]</a>
+    }
+</PageHead>
+<nav class="tabs" aria-label="@L["Partes das configurações"]">
+    @foreach (var (path, label) in Tabs)
+    {
+        <a @key="path" href="@("configuracoes" + (path == "" ? null : "/" + path))" aria-current="@(path == (Tab ?? "") ? "page" : null)">@label</a>
+    }
+</nav>
+@switch (Tab)
+{
+    case "servidor":
+        <ServerTab />
+        break;
+    case "biblioteca":
+        <LibraryTab />
+        break;
+    case "importacao":
+        <ImportTab />
+        break;
+    case "nomes":
+        <NamesTab />
+        break;
+    case "mods":
+        <ModsTab />
+        break;
+    case "avancado":
+        <AdvancedTab />
+        break;
+    default:
+        <GeneralTab />
+        break;
+}
+
+@code {
+    [Parameter] public string Tab { get; set; }
+    [Inject] private AddFlow Flow { get; set; }
+
+    private (string path, string label)[] Tabs =>
+        [("", L["Geral"]), ("servidor", L["Servidor"]), ("biblioteca", L["Biblioteca e backup"]), ("importacao", L["Importação"]), ("nomes", L["Nomes"]), ("mods", L["Jogo e mods"]), ("avancado", L["Avançado"])];
+}

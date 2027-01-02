@@ -1,0 +1,384 @@
+@page "/breeding"
+
+@{
+    var o = Preferences.Current.Breeding;
+    var pairs = _result?.Pairs ?? [];
+    var pair = pairs.FirstOrDefault(p => KeyOf(p) == _picked) ?? pairs.FirstOrDefault();
+    var species = View.Species;
+}
+<PageHead Title="Breeding" Lead="@L["Os pares com mais chance de melhorar sua linhagem, e o motivo de cada um."]" />
+@if (species == null)
+{
+    <div class="card empty">
+        <h2>@L["Sua biblioteca está vazia"]</h2>
+        <p>@L["Adicione uma fêmea e um macho da mesma espécie para ver os pares."]</p>
+        <a class="btn btn-primary" href="adicionar">@L["Adicionar criatura"]</a>
+    </div>
+    return;
+}
+<div class="card">
+    <div class="card-pad stack">
+        <div class="row row-end">
+            <SelectField Id="b-species" Class="grow filter-wide" Label="@L["Espécie"]" Options="SpeciesOptions" Value="species" ValueChanged="@((Species s) => ChooseSpecies(s))" />
+            <label class="option"><input type="checkbox" checked="@o.IncludeCryopods" @onchange="e => Change(b => b.IncludeCryopods = (bool)e.Value!)" />@L["Incluir criaturas em criopod"]</label>
+        </div>
+        @if (View.PartnerOf is { } only)
+        {
+            <div class="row"><p>@L["Mostrando só pares com {0}.", only.name]</p><button type="button" class="btn btn-outline" @onclick="ShowAllAsync">@L["Ver todos os pares"]</button></div>
+        }
+        else if (View.Only is { } chosen)
+        {
+            <div class="row"><p>@L["Mostrando só pares entre {0} criaturas escolhidas.", chosen.Count]</p><button type="button" class="btn btn-outline" @onclick="ShowAllAsync">@L["Ver todos os pares"]</button></div>
+        }
+        <Choice Id="b-mode" IsLarge="true" Label="@L["Objetivo"]" Options="Modes" Value="o.ByColors ? null : o.Mode" ValueChanged="@((BreedingScore.BreedingMode? m) => ChooseMode(m))" />
+        @if (o.ByColors)
+        {
+            <ColorGoalEditor Species="species" Changed="() => { Calculate(); StateHasChanged(); }" />
+        }
+        <div class="disclosures">
+        <details>
+            <summary>@L["Prioridade dos stats"]</summary>
+            <p class="field-hint details-hint">@L["Vale para {0}. Stats ignorados não contam na ordem das sugestões nem nos recordes.", Display.Species(species)]</p>
+            <div class="fields">
+                @foreach (var s in Display.InheritableStats(species))
+                {
+                    <SelectField @key="s" Id="@("b-" + s)" Label="@Display.Stat(s, species)" Options="Priorities" Value="PriorityOf(s)" ValueChanged="@((double w) => SetPriority(s, w))" />
+                }
+            </div>
+            @if (Preferences.Current.StatPriorities.ContainsKey(species.blueprintPath) && SpeciesOptions.Length > 1)
+            {
+                <div class="row details-hint"><button type="button" class="btn btn-outline" @onclick="UseForAllSpecies"><Icon Name="copy" />@L["Usar em todas as espécies da biblioteca"]</button></div>
+            }
+        </details>
+        <details>
+            <summary>@L["Limites e filtros"]@(ActiveFilters > 0 ? " (" + ActiveFilters + ")" : null)</summary>
+            <div class="checks">
+                <Check Id="b-wait" Label="@L["Incluir quem ainda não pode acasalar"]" Hint="@L["Filhotes crescendo e criaturas em cooldown."]" Value="o.IncludeWaiting" ValueChanged="v => Change(b => b.IncludeWaiting = v)" />
+                <Check Id="b-female" Label="@L["Mostrar só o melhor par de cada fêmea"]" Value="o.OnlyBestPairOfFemale" ValueChanged="v => Change(b => b.OnlyBestPairOfFemale = v)" />
+                @if (Library.IsAsa)
+                {
+                    <Check Id="b-mutlevel" Label="@L["Considerar os níveis de mutação"]" Value="o.ConsiderMutationLevels" ValueChanged="v => Change(b => b.ConsiderMutationLevels = v)" />
+                }
+                @if (Library.Current.maxServerLevel > 0)
+                {
+                    <Check Id="b-limit" Label="@L["Evitar filhotes acima do limite do servidor"]" Hint="@L["Limite de {0}, contando os níveis domados.", Library.Current.maxServerLevel]" Value="o.AvoidLevelLimit" ValueChanged="v => Change(b => b.AvoidLevelLimit = v)" />
+                }
+                @if (species.matesWith?.Length > 0)
+                {
+                    <Check Id="b-same" Label="@L["Só a mesma variante da espécie"]" Value="o.OnlySameSpecies" ValueChanged="v => Change(b => b.OnlySameSpecies = v)" />
+                }
+                <Check Id="b-sex" Label="@L["Ignorar o sexo"]" Hint="@L["Para servidores com mods que trocam o sexo."]" Value="o.IgnoreSex" ValueChanged="v => Change(b => b.IgnoreSex = v)" />
+            </div>
+            <div class="fields details-hint">
+                <SelectField T="int" Id="b-mutations" Label="@L["Mutações por criatura"]" Options="MutationLimits" Value="o.MutationLimit" ValueChanged="v => Change(b => b.MutationLimit = v)" />
+            </div>
+            @if (o.MutationLimit >= 0)
+            {
+                <Check Id="b-one" Label="@L["Permitir que um dos pais passe do limite"]" Value="o.MutationLimitForOnePartner" ValueChanged="v => Change(b => b.MutationLimitForOnePartner = v)" />
+            }
+            <HiddenValues Id="b-owner" Label="@L["Donos considerados"]" Values="Names(c => c.owner)" Hidden="o.HiddenOwners" Changed="h => Change(b => b.HiddenOwners = h)" />
+            <HiddenValues Id="b-tribe" Label="@L["Tribos consideradas"]" Values="Names(c => c.tribe)" Hidden="o.HiddenTribes" Changed="h => Change(b => b.HiddenTribes = h)" />
+            <HiddenValues Id="b-server" Label="@L["Servidores considerados"]" Values="Names(c => c.server)" Hidden="o.HiddenServers" Changed="h => Change(b => b.HiddenServers = h)" />
+            <HiddenValues Id="b-tag" Label="@L["Etiquetas consideradas"]" Values="Library.Creatures.Where(c => c.tags != null).SelectMany(c => c.tags).Distinct().Order().ToArray()" Hidden="o.ExcludedTags" Changed="h => Change(b => b.ExcludedTags = h)" />
+        </details>
+        </div>
+    </div>
+</div>
+<p role="status" class="sr-only">@(pairs.Count > 0 ? L["Pares possíveis: {0}. Primeira sugestão: {1} e {2}.", _result.TotalPairs, pairs[0].Mother.name, pairs[0].Father.name] : L["Nenhum par possível."])</p>
+@if (o.ByColors && _goal.Length == 0)
+{
+    <div class="card empty">
+        <h2>@L["Que cores você procura?"]</h2>
+        <p>@L["Escolha a cor de pelo menos uma região para ver os pares que podem reuni-las."]</p>
+    </div>
+}
+else if (_result == null)
+{
+    <div class="card empty">
+        <h2>@L["Todos os stats estão ignorados"]</h2>
+        <p>@L["Dê prioridade a pelo menos um para ordenar os pares."]</p>
+        <button type="button" class="btn btn-primary" @onclick="ResetPrioritiesAsync">@L["Voltar todos ao normal"]</button>
+    </div>
+}
+else if (pairs.Count == 0)
+{
+    <div class="card empty">
+        <h2>@L["Nenhum par possível de {0}", Display.Species(species)]</h2>
+        <p>@(o.ByColors && _result.Females + _result.Males > 1 ? L["Nenhuma criatura considerada tem uma das cores escolhidas."] : Missing())</p>
+        <ExclusionList Result="_result" />
+        @if (_cryoHelps)
+        {
+            <button type="button" class="btn btn-primary" @onclick="IncludeCryopodsAsync">@L["Incluir criopod"]</button>
+        }
+        else
+        {
+            <a class="btn btn-primary" href="adicionar">@L["Adicionar criatura"]</a>
+        }
+    </div>
+}
+else
+{
+    <StatCards Items="Cards(pairs)" />
+    @if (!o.ByColors && _result.AlreadyPerfect is { } perfect)
+    {
+        <AlertBox Tone="info">@L["{0} já tem todos os recordes. Novos pares só melhoram com mutações.", perfect.name]</AlertBox>
+    }
+    <div class="split pairs" data-aside="@(State.IsWide ? "" : null)">
+        <div class="card">
+            <div class="card-line"><h2 id="pairs" tabindex="-1" class="subtitle">@L["Pares sugeridos"]</h2></div>
+            @if (!o.ByColors && o.Mode == BreedingScore.BreedingMode.TopStatsConservative && pairs.All(p => !p.CombinesRecords))
+            {
+                <div class="card-line stack-md">
+                    <AlertBox Tone="warn">@L["Nenhum par junta recordes diferentes. Para este caso, “Melhor próxima geração” ajuda mais."]</AlertBox>
+                    <div><button type="button" class="btn btn-outline" @onclick="UseNextGenerationAsync">@L["Mudar o objetivo"]</button></div>
+                </div>
+            }
+            <div class="box">
+                <table class="table">
+                    <caption class="sr-only">@L["Pares em ordem de sugestão"]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@(species.NoGender ? L["Par"] : L["Fêmea e macho"])</th>
+                            <th scope="col" class="cell-lg">@(o.ByColors ? L["Cores que traz"] : L["Recordes que traz"])</th>
+                            <th scope="col" class="end cell-2xl">@L["Nível até"]</th>
+                            <th scope="col" class="end wrap">@(o.ByColors ? L["Chance de todas"] : L["Chance de todos"])</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in pairs.Take(_max))
+                        {
+                            var records = RecordsOf(p);
+                            <tr class="row-link" @key="KeyOf(p)" data-selected="@(State.IsWide && p == pair ? "" : null)">
+                                <td>
+                                    <div class="creature-cell">
+                                        <span class="creature-icon" aria-hidden="true">@p.Rank</span>
+                                        <div>
+                                            <button type="button" class="row-button" id="@("p-" + p.Rank)" aria-pressed="@(State.IsWide ? p == pair ? "true" : "false" : null)" aria-haspopup="@(State.IsWide ? null : "dialog")" @onclick="() => Open(p)">@L["{0} e {1}", p.Mother.name, p.Father.name]</button>
+                                            <p class="muted note-lg">@(o.ByColors ? ColorNames(p) : records.Length > 0 ? Display.StatNames(records, species) : L["Nenhum recorde"])</p>
+                                            @if (IsWaiting(p))
+                                            {
+                                                <p class="muted">@L["Ainda não pode acasalar"]</p>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                @if (o.ByColors)
+                                {
+                                    <td class="cell-lg"><span class="swatches">@foreach (var c in p.Colors.Where(c => c.IsPossible)) { <ColorSwatch @key="c.Region" Id="c.Wanted" Region="c.Region" /> }</span><span class="muted block">@L["{0} de {1}", p.Colors.Count(c => c.IsPossible), p.Colors.Count]</span></td>
+                                }
+                                else
+                                {
+                                <td class="cell-lg"><span class="strong num">@L["{0} de {1}", records.Length, _relevant.Length]</span><span class="muted block">@(records.Length > 0 ? Display.StatNames(records, species) : L["Nenhum"])</span></td>
+                                }
+                                <td class="end cell-2xl">@p.HighestLevel</td>
+                                <td class="end strong">@(o.ByColors ? Display.Percent(p.ColorChance) : records.Length > 0 ? Display.Percent(p.Chance) : "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (pairs.Count > _max)
+            {
+                <div class="card-foot row row-between">
+                    <span class="muted">@L["{0} de {1} pares", _max, _result.TotalPairs]</span>
+                    <button type="button" class="btn btn-outline" @onclick="() => _max += PageSize">@L["Mostrar mais"]</button>
+                </div>
+            }
+            <div class="card-foot stack-sm">
+                <p class="muted">@(o.ByColors ? L["A chance é a de o filhote herdar juntas todas as cores procuradas que o par tem."] : L["“Chance de todos” é a de o filhote herdar juntos os recordes que o par traz. Aqui, os recordes contam só as criaturas consideradas."])</p>
+                <ExclusionList Result="_result" />
+            </div>
+        </div>
+        @if (State.IsWide)
+        {
+            <aside aria-label="@L["Detalhes do par"]"><div class="card"><div class="card-body"><PairDetails @key="KeyOf(pair)" Pair="pair" /></div></div></aside>
+        }
+    </div>
+    @if (_sheet && !State.IsWide)
+    {
+        <Dialog Id="pair-sheet" IsSheet="true" Title="@L["Detalhes do par"]" OnClose="() => _sheet = false" ReturnFocus="@("#p-" + pair.Rank)"><PairDetails Pair="pair" /></Dialog>
+    }
+}
+
+@code {
+    private const int PageSize = 50;
+    private const int MaxPairs = 500;
+
+    private BreedingPlanResult _result;
+    private int[] _relevant = [];
+    private int[] _goal = [];
+    private bool _cryoHelps;
+    private bool _sheet;
+    private int _max = PageSize;
+    private (Guid, Guid) _picked;
+
+    [Inject] private BreedingView View { get; set; }
+    [Inject] private BreedingRecommendationService Service { get; set; }
+
+    [SupplyParameterFromQuery(Name = "criatura")] private Guid? Creature { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        if (Creature is { } guid && Library.Creatures.FirstOrDefault(c => c.guid == guid) is { } creature) View.ShowPartnersOf(creature);
+        Calculate();
+    }
+
+    protected override void OnChange() => Calculate();
+
+    private void Calculate()
+    {
+        var species = View.Species;
+        if (species == null) return;
+        var (weights, oddEven) = Preferences.Current.StatWeightsOf(species);
+        _relevant = BreedingRecommendationService.RelevantStats(species, weights).ToArray();
+        var options = Preferences.Current.Breeding;
+        var colors = Preferences.Current.ColorGoalOf(species);
+        _goal = ColorGoals.Regions(species, colors, options.InvisibleColorRegions);
+        _result = _relevant.Length == 0 && !options.ByColors ? null : Service.Suggest(Library.Current, species, options, weights, oddEven, View.PartnerOf, MaxPairs, colors, View.Only);
+        _cryoHelps = _result is { Pairs.Count: 0 } && _result.Excluded.ContainsKey(ExclusionReason.InCryopod)
+                     && Service.Suggest(Library.Current, species, options with { IncludeCryopods = true }, weights, oddEven, View.PartnerOf, 1, colors, View.Only).Pairs.Count > 0;
+        _max = PageSize;
+    }
+
+    private static (Guid, Guid) KeyOf(PairSuggestion p) => (p.Mother.guid, p.Father.guid);
+
+    private static int[] RecordsOf(PairSuggestion p) => p.Stats.Where(s => s.IsRecord && s.Counts).Select(s => s.Stat).ToArray();
+
+    private static bool IsWaiting(PairSuggestion p) => BreedingRecommendationService.WaitsUntil(p.Mother, DateTime.Now) != null || BreedingRecommendationService.WaitsUntil(p.Father, DateTime.Now) != null;
+
+    private void Open(PairSuggestion pair)
+    {
+        _picked = KeyOf(pair);
+        _sheet = !State.IsWide;
+    }
+
+    private void ChooseSpecies(Species species)
+    {
+        View.Species = species;
+        _picked = default;
+        Calculate();
+    }
+
+    private async Task ShowAllAsync()
+    {
+        View.ShowAllPairs();
+        Calculate();
+        await Browser.FocusAsync("#pairs", "main h1");
+    }
+
+    private void Change(Action<BreedingOptions> change)
+    {
+        Preferences.Update(p => change(p.Breeding));
+        _picked = default;
+        Calculate();
+    }
+
+    private Option<Species>[] SpeciesOptions => Library.Creatures.GroupBy(c => c.Species).OrderBy(g => Display.Species(g.Key), StringComparer.CurrentCultureIgnoreCase)
+        .Select(g => new Option<Species>(g.Key, L["{0} ({1})", Display.Species(g.Key), g.Count()])).ToArray();
+
+    /// <param name="mode">Null: the colors are the objective.</param>
+    private void ChooseMode(BreedingScore.BreedingMode? mode) => Change(b =>
+    {
+        b.ByColors = mode == null;
+        if (mode is { } m) b.Mode = m;
+    });
+
+    private string ColorNames(PairSuggestion p) => L.List(p.Colors.Where(c => c.IsPossible).Select(c => CreatureColors.CreatureColorName(c.Wanted)));
+
+    private Option<BreedingScore.BreedingMode?>[] Modes =>
+    [
+        new(BreedingScore.BreedingMode.TopStatsConservative, L["Juntar recordes"], L["Soma recordes diferentes"]),
+        new(BreedingScore.BreedingMode.TopStatsLucky, L["Arriscar tudo"], L["Pode reunir mais recordes"]),
+        new(BreedingScore.BreedingMode.BestNextGen, L["Melhor próxima geração"], L["Filhote mais forte na média"]),
+        new(null, L["Reunir cores"], L["As cores que você procura"])
+    ];
+
+    private Option<double>[] Priorities => [new(1, L["Normal"]), new(2, L["Importante"]), new(0, L["Ignorar"]), new(-1, L["Quanto menor, melhor"])];
+
+    private Option<int>[] MutationLimits => new[] { BreedingOptions.NoMutationLimit, 0, 1, 5, 10, 19, 20, 40 }
+        .Select(n => new Option<int>(n, n < 0 ? L["Sem limite"] : n == 0 ? L["Nenhuma mutação"] : L["Até {0}", n])).ToArray();
+
+    private double PriorityOf(int stat) => Preferences.Current.StatWeightsOf(View.Species).weights[stat];
+
+    private void SetPriority(int stat, double weight)
+    {
+        Preferences.Update(p =>
+        {
+            if (!p.StatPriorities.TryGetValue(View.Species.blueprintPath, out var priorities)) p.StatPriorities[View.Species.blueprintPath] = priorities = new SpeciesPriorities();
+            priorities.Weights[stat] = weight;
+        });
+        // the records depend on the priorities
+        Library.Refresh();
+    }
+
+    private void UseForAllSpecies()
+    {
+        var before = Preferences.Current.StatPriorities;
+        var priorities = before[View.Species.blueprintPath];
+        var all = new Dictionary<string, SpeciesPriorities>(before);
+        foreach (var species in Library.Creatures.Select(c => c.Species.blueprintPath).Distinct())
+            all[species] = new SpeciesPriorities { Weights = new(priorities.Weights), OddEven = new(priorities.OddEven) };
+        Use(all);
+        Toaster.ShowUndo(L["Prioridades copiadas para todas as espécies"], L["Desfazer: copiar as prioridades"], () => { Use(before); return Task.CompletedTask; });
+
+        void Use(Dictionary<string, SpeciesPriorities> value)
+        {
+            Preferences.Update(p => p.StatPriorities = value);
+            Library.Refresh();
+        }
+    }
+
+    private async Task ResetPrioritiesAsync()
+    {
+        Preferences.Update(p => p.StatPriorities.Remove(View.Species.blueprintPath));
+        Library.Refresh();
+        await Browser.FocusAsync("#pairs", "main h1");
+    }
+
+    private async Task IncludeCryopodsAsync()
+    {
+        Change(o => o.IncludeCryopods = true);
+        Toaster.Say(L["Criaturas em criopod incluídas."]);
+        await Browser.FocusAsync("#pairs", "main h1");
+    }
+
+    private async Task UseNextGenerationAsync()
+    {
+        Change(o => o.Mode = BreedingScore.BreedingMode.BestNextGen);
+        await Browser.FocusAsync("#pairs");
+    }
+
+    private int ActiveFilters => Preferences.Current.Breeding is var o
+        ? new[] { o.IncludeWaiting, o.OnlyBestPairOfFemale, o.ConsiderMutationLevels, o.AvoidLevelLimit, o.OnlySameSpecies, o.IgnoreSex, o.MutationLimit >= 0, o.HiddenOwners.Count > 0, o.HiddenTribes.Count > 0, o.HiddenServers.Count > 0, o.ExcludedTags.Count > 0 }.Count(on => on)
+        : 0;
+
+    private string[] Names(Func<Creature, string> value) => Library.Creatures.Where(c => c.Species == View.Species).Select(value).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().Order().ToArray();
+
+    private StatCards.Item[] Cards(IReadOnlyList<PairSuggestion> pairs)
+    {
+        var records = RecordsOf(pairs[0]);
+        if (Preferences.Current.Breeding.ByColors)
+            return
+            [
+                new(L["Pares possíveis"], _result.TotalPairs.ToString("N0", L.Culture), L["Com pelo menos uma das cores"]),
+                new(L["Cores no 1º par"], L["{0} de {1}", pairs[0].Colors.Count(c => c.IsPossible), pairs[0].Colors.Count], ColorNames(pairs[0]))
+            ];
+        return
+        [
+            new(L["Melhor filhote possível"], (1 + _result.BestLevels.Where((l, s) => s != Stats.Torpidity && l > 0).Sum()).ToString(), L["Nível com todos os recordes"]),
+            new(L["Pares possíveis"], _result.TotalPairs.ToString("N0", L.Culture), _result.Species.NoGender ? L.Count(_result.Creatures, "{0} criatura", "{0} criaturas")
+                : L["{0} e {1}", L.Count(_result.Females, "{0} fêmea", "{0} fêmeas"), L.Count(_result.Males, "{0} macho", "{0} machos")]),
+            new(L["Recordes no 1º par"], L["{0} de {1}", records.Length, _relevant.Length], records.Length > 0 ? Display.StatNames(records, _result.Species) : L["Nenhum"])
+        ];
+    }
+
+    private string Missing()
+    {
+        var missing = _result.Species.NoGender ? L["Faltam duas criaturas disponíveis."]
+            : _result.Females == 0 && _result.Males == 0 ? L["Falta uma fêmea e um macho disponíveis."]
+            : _result.Females == 0 ? L["Falta uma fêmea disponível."]
+            : L["Falta um macho disponível."];
+        return _result.NextAvailable is { } next ? missing + " " + L["A próxima criatura fica livre em {0}.", Display.Duration(next - DateTime.Now)] : missing;
+    }
+}

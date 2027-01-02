@@ -1,0 +1,166 @@
+<div class="card card-pad stack">
+    <div class="fields-wide">
+        <SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="s => _species = s" />
+        <NumberField Id="level" Label="@L["Nível selvagem"]" Min="1" Max="2000" Value="_level" ValueChanged="v => _level = (int)v" />
+    </div>
+    <Check Id="elixir" Label="@L["Usar Sanguine Elixir"]" Hint="@L["Adianta 30% da domesticação."]" Value="_elixir" ValueChanged="v => _elixir = v" />
+</div>
+@if (_species != null)
+{
+    var foods = Taming.Compare(_species, _level, _elixir);
+    var violent = _species.taming?.violent == true;
+    if (foods.Count == 0)
+    {
+        <div class="card empty"><p>@L["Não há dados de domesticação para {0}.", Display.Species(_species)]</p></div>
+        return;
+    }
+    var best = foods[0];
+    <StatCards Items="Cards(best, violent)" />
+    <div class="card">
+        <div class="card-line"><h2 class="subtitle">@L["Comidas, da melhor para a pior"]</h2></div>
+        <div class="box">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Comida"]</th><th scope="col" class="end">@L["Quantidade"]</th><th scope="col" class="end">@L["Tempo"]</th><th scope="col" class="end cell-md">@L["Eficácia"]</th>
+                        <th scope="col" class="end cell-lg">@L["Nível ao domar"]</th>
+                        @if (violent) { <th scope="col" class="end cell-2xl">@L["Narcóticos"]</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in foods)
+                    {
+                        <tr @key="f.Food">
+                            <th scope="row" class="any">@f.Food<span class="muted note-md">@L["Eficácia"]: @Display.Percent(f.Effectiveness)</span></th>
+                            <td class="end table-big">@Display.Number(f.Amount)</td>
+                            <td class="end">@Display.Duration(f.Duration)</td>
+                            <td class="end cell-md">@Display.Percent(f.Effectiveness)</td>
+                            <td class="end cell-lg">@(_level + f.BonusLevels)</td>
+                            @if (violent) { <td class="end cell-2xl">@(f.Narcotics > 0 ? Display.Number(f.Narcotics) : "–")</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <details class="card-foot">
+            <summary>@L["Combinar comidas"]</summary>
+            <div class="stack-md">
+                <p class="field-hint">@L["Informe quanto você tem de cada uma. A melhor é usada primeiro."]</p>
+                <div class="fields">
+                    @foreach (var f in foods)
+                    {
+                        <NumberField @key="f.Food" Id="@("food-" + f.Food.Replace(' ', '-'))" Label="@f.Food" Max="100000" Value="_amounts.GetValueOrDefault(f.Food)" ValueChanged="v => _amounts[f.Food] = (int)v" />
+                    }
+                </div>
+                @if (Mixed(foods) is { } mixed)
+                {
+                    <div role="status">
+                    <ul class="facts">
+                        <Fact Label="@L["Basta para domar"]">@(mixed.Enough ? L["Sim"] : L["Não"])</Fact>
+                        <Fact Label="@L["Tempo"]">@Display.Duration(mixed.Duration)</Fact>
+                        <Fact Label="@L["Eficácia"]">@Display.Percent(mixed.Effectiveness)</Fact>
+                        <Fact Label="@L["Nível ao domar"]">@(_level + mixed.BonusLevels)</Fact>
+                    </ul>
+                    </div>
+                }
+            </div>
+        </details>
+    </div>
+    @if (violent)
+    {
+        <div class="split" data-aside="@(State.IsWide ? "" : null)">
+            <div class="card">
+                <div class="card-line"><h2 class="subtitle">@L["Acertos para derrubar"]</h2></div>
+                <div class="card-pad stack">
+                    <div class="fields">
+                        <NumberField Id="damage" Label="@L["Dano da arma (%)"]" Min="1" Max="10000" Value="_damage" ValueChanged="v => _damage = v" />
+                        <SelectField Id="body" Label="@L["Onde acerta"]" Options="BodyParts" @bind-Value="_bodyPart" @bind-Value:after="StateHasChanged" />
+                    </div>
+                    <ul class="facts">
+                        @foreach (var (weapon, hits) in TamingService.HitsUntilUnconscious(_species, _level, _damage / 100, _bodyPart))
+                        {
+                            <Fact @key="weapon" Label="@WeaponName(weapon)">@Display.Number(hits)</Fact>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <aside aria-label="@L["Torpor"]">
+                <div class="card">
+                    <div class="card-body stack-md">
+                        <h2 class="subtitle">@L["Torpor"]</h2>
+                        <NumberField Id="torpor" Label="@L["Torpor agora"]" Hint="@L["Máximo de {0} neste nível.", Display.Number(TamingService.TotalTorpor(_species, _level), 0)]" Max="Math.Ceiling(TamingService.TotalTorpor(_species, _level))" Decimals="1" Value="Torpor" ValueChanged="v => _torpor = v" />
+                        <ul class="facts"><Fact Label="@L["Acorda em"]">@Display.Duration(TamingService.UntilWakingUp(_species, _level, Torpor))</Fact></ul>
+                        <button type="button" class="btn btn-outline btn-full" @onclick="StartTorporTimer"><Icon Name="timer" />@L["Avisar antes de acordar"]</button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    }
+}
+
+@code {
+    private static readonly TimeSpan WarnBefore = TimeSpan.FromMinutes(2);
+
+    private readonly Dictionary<string, int> _amounts = new();
+    private Species _species;
+    private int _level = 150;
+    private bool _elixir;
+    private double _damage = 100;
+    private double _bodyPart = 1;
+    private double? _torpor;
+
+    [Inject] private TamingService Taming { get; set; }
+    [Inject] private TrackingService Tracking { get; set; }
+    [Inject] private LibraryView View { get; set; }
+
+    private double Torpor => Math.Min(_torpor ?? double.MaxValue, Math.Floor(TamingService.TotalTorpor(_species, _level)));
+
+    private Option<double>[] BodyParts => [new(1, L["Corpo"]), new(3, L["Cabeça (dano triplo)"]), new(2.5, L["Cabeça (2,5 vezes)"]), new(2, L["Cabeça (dano dobrado)"]), new(0.33, L["Parte protegida (um terço)"])];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _species = View.Species ?? Library.Creatures.FirstOrDefault()?.Species;
+        _level = Math.Max(1, Library.Current.maxWildLevel);
+    }
+
+    private StatCards.Item[] Cards(TamingResult best, bool violent) =>
+    [
+        new(L["Melhor comida"], L["{0} de {1}", Display.Number(best.Amount), best.Food], L["Eficácia de {0}", Display.Percent(best.Effectiveness)]),
+        new(L["Tempo"], Display.Duration(best.Duration), L["Termina: {0}", Display.Date(DateTime.Now + best.Duration)]),
+        new(L["Nível ao domar"], (_level + best.BonusLevels).ToString(), L["{0} níveis de bônus", best.BonusLevels]),
+        violent ? new(L["Torpor"], Display.Number(TamingService.TotalTorpor(_species, _level), 0), best.Narcotics > 0 ? L["{0} narcóticos para manter", best.Narcotics] : L["Não precisa de narcóticos"])
+            : new(L["Fome"], Display.Number(best.Hunger, 0), L["Que precisa cair ao todo"])
+    ];
+
+    private TamingResult Mixed(IReadOnlyList<TamingResult> foods)
+    {
+        var used = foods.Where(f => _amounts.GetValueOrDefault(f.Food) > 0).ToDictionary(f => f.Food, f => _amounts[f.Food]);
+        return used.Count == 0 ? null : Taming.Calculate(_species, _level, used, _elixir);
+    }
+
+    private string WeaponName(KnockoutWeapon weapon) => weapon switch
+    {
+        KnockoutWeapon.Club => L["Porrete"],
+        KnockoutWeapon.Slingshot => L["Estilingue"],
+        KnockoutWeapon.Bow => L["Arco com flecha tranquilizante"],
+        KnockoutWeapon.Crossbow => L["Besta com flecha tranquilizante"],
+        KnockoutWeapon.TranqDart => L["Dardo tranquilizante"],
+        KnockoutWeapon.ShockingDart => L["Dardo de choque"],
+        KnockoutWeapon.SpearBolt => L["Harpão com tranquilizante"],
+        _ => L["Bastão elétrico"]
+    };
+
+    private void StartTorporTimer()
+    {
+        var time = TamingService.UntilWakingUp(_species, _level, Torpor) - WarnBefore;
+        if (time <= TimeSpan.Zero)
+        {
+            Toaster.ShowError(L["A criatura acorda em menos de 2 minutos"]);
+            return;
+        }
+        var name = L["{0} vai acordar", Display.Species(_species)];
+        Tracking.AddTimer(name, time);
+        Toaster.Show(L["Timer iniciado: {0}", name], L["Aviso em {0}", Display.Duration(time)]);
+    }
+}

@@ -1,0 +1,81 @@
+@page "/ferramentas/sobreposicao"
+@{
+    var p = Preferences.Current.Overlay;
+    var notes = Library.Current.noteList ?? [];
+}
+<ToolHead Title="@L["Sobreposição no jogo"]" Lead="@L["Mostra timers e níveis em cima do jogo. O mouse passa por ela. Use o jogo em janela sem bordas."]" />
+<div class="card card-pad stack">
+    <div class="row">
+        @if (Overlay.IsOn)
+        {
+            <Tag Tone="good" Icon="circle-check">@L["Ligada"]</Tag>
+            <button type="button" class="btn btn-outline" @onclick="Overlay.Stop">@L["Desligar"]</button>
+        }
+        else
+        {
+            <button type="button" class="btn btn-primary" @onclick="Start"><Icon Name="layers" />@L["Ligar"]</button>
+        }
+        <a class="btn btn-ghost" href="adicionar/tela">@L["Escolher a janela do jogo"]</a>
+    </div>
+</div>
+<div class="card card-pad stack">
+    <h2 class="subtitle">@L["O que mostrar"]</h2>
+    <div class="checks">
+        <Check Id="o-timers" Label="@L["Timers"]" Value="p.Timers" ValueChanged="v => Update(o => o.Timers = v)" />
+        <Check Id="o-incubations" Label="@L["Incubações"]" Value="p.Incubations" ValueChanged="v => Update(o => o.Incubations = v)" />
+        <Check Id="o-growing" Label="@L["Filhotes em crescimento"]" Value="p.Growing" ValueChanged="v => Update(o => o.Growing = v)" />
+        <Check Id="o-expired" Label="@L["Manter os que terminaram"]" Hint="@L["Senão, somem depois de 20 segundos."]" Value="p.KeepExpired" ValueChanged="v => Update(o => o.KeepExpired = v)" />
+        <Check Id="o-inventory" Label="@L["Níveis ao abrir um inventário"]" Hint="@L["Lê a tela a cada 2 segundos enquanto você joga."]" Value="p.ReadInventory" ValueChanged="v => Update(o => o.ReadInventory = v)" />
+        <Check Id="o-parents" Label="@L["Pais das criaturas importadas"]" Value="p.Parents" ValueChanged="v => Update(o => o.Parents = v)" />
+        <Check Id="o-voice" Label="@L["Dicas para domar por voz"]" Hint="@L["Diga a espécie e o nível em inglês, como “Rex level 120”. O Windows reconhece a fala neste computador."]" Value="p.Voice" ValueChanged="UseVoice" />
+    </div>
+    <div class="fields-wide">
+        <SelectField Id="o-note" Label="@L["Anotação"]" Options="@(notes.Select(n => n.Title).Where(t => !string.IsNullOrEmpty(t)).Distinct().Select(t => new Option<string>(t, t)).Prepend(new Option<string>(string.Empty, L["Nenhuma"])).ToArray())" Value="@(p.NoteTitle ?? string.Empty)" ValueChanged="@((string v) => Update(o => o.NoteTitle = v))" />
+        <TextField Id="o-pattern" Label="@L["Texto extra ao importar"]" Hint="@L["Usa a mesma linguagem dos padrões de nome."]" Value="@p.ImportPattern" ValueChanged="v => Update(o => o.ImportPattern = v)" />
+    </div>
+</div>
+<div class="card card-pad stack">
+    <h2 class="subtitle">@L["Tamanho e posição"]</h2>
+    <div class="fields">
+        <NumberField Id="o-scale" Label="@L["Tamanho do texto (%)"]" Min="50" Max="400" Value="p.Scale * 100" ValueChanged="v => Update(o => o.Scale = v / 100)" />
+        <NumberField Id="o-seconds" Label="@L["Tempo dos avisos (s)"]" Min="1" Max="600" Value="p.InfoSeconds" ValueChanged="v => Update(o => o.InfoSeconds = (int)v)" />
+        <NumberField Id="o-info-width" Label="@L["Largura dos avisos"]" Min="100" Max="4000" Value="p.InfoWidth" ValueChanged="v => Update(o => o.InfoWidth = (int)v)" />
+        <NumberField Id="o-timers-x" Label="@L["Timers, da esquerda"]" Max="10000" Value="p.TimersX" ValueChanged="v => Update(o => o.TimersX = (int)v)" />
+        <NumberField Id="o-timers-y" Label="@L["Timers, do topo"]" Max="10000" Value="p.TimersY" ValueChanged="v => Update(o => o.TimersY = (int)v)" />
+        <NumberField Id="o-info-x" Label="@L["Avisos, da direita"]" Max="10000" Value="p.InfoX" ValueChanged="v => Update(o => o.InfoX = (int)v)" />
+        <NumberField Id="o-info-y" Label="@L["Avisos, do topo"]" Max="10000" Value="p.InfoY" ValueChanged="v => Update(o => o.InfoY = (int)v)" />
+    </div>
+    <Check Id="o-position" Label="@L["Usar uma posição fixa na tela"]" Hint="@L["Para jogos em outro computador ou por streaming. Não depende da janela do jogo."]" Value="p.UsePosition" ValueChanged="v => Update(o => o.UsePosition = v)" />
+    @if (p.UsePosition)
+    {
+        <div class="fields">
+            <NumberField Id="o-x" Label="@L["X"]" Min="-20000" Max="20000" Value="p.X" ValueChanged="v => Update(o => o.X = (int)v)" />
+            <NumberField Id="o-y" Label="@L["Y"]" Min="-20000" Max="20000" Value="p.Y" ValueChanged="v => Update(o => o.Y = (int)v)" />
+        </div>
+    }
+</div>
+
+@code {
+    [Inject] private GameOverlay Overlay { get; set; }
+
+    private void Update(Action<OverlayPreferences> change) => Preferences.Update(p => change(p.Overlay));
+
+    private void Start()
+    {
+        if (!Overlay.Start())
+        {
+            Toaster.ShowError(L["O jogo não foi encontrado"], L["Abra o jogo primeiro ou use uma posição fixa na tela."]);
+            return;
+        }
+        if (Preferences.Current.Overlay.Voice && !Overlay.IsListening) ShowVoiceProblem();
+        Overlay.Inform(L["A sobreposição está ligada"], OverlayTone.Good);
+    }
+
+    private void UseVoice(bool use)
+    {
+        Update(o => o.Voice = use);
+        if (Overlay.IsOn && !Overlay.Listen(use)) ShowVoiceProblem();
+    }
+
+    private void ShowVoiceProblem() => Toaster.ShowError(L["O reconhecimento de voz não está disponível"], L["Conecte um microfone e confira se o Windows tem reconhecimento de fala para o seu idioma."]);
+}

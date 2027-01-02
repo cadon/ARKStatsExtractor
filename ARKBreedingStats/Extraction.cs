@@ -326,7 +326,7 @@ namespace ARKBreedingStats
 
                                 var tmNotZero = stats[s].MultAffinity != 0;
 
-                                for (var lw = lwRange.Max; lw >= lwRange.Min; lw++)
+                                for (var lw = lwRange.Max; lw >= lwRange.Min; lw--)
                                 {
                                     // calculate possible lm range with the given lw
                                     var lmRange = new MinMaxInt(
@@ -576,7 +576,9 @@ namespace ARKBreedingStats
 
             // this assumes the food mutation levels have no custom increasePerLevelMultiplier
             // assuming food has no dom-levels, extract the exact imprinting from this stat. If the range is in the range of the torpor-dependent IB, take this more precise value for the imprinting. (food has higher values and yields more precise results)
-            var wildLevelsFromImprintedFood = new MinMaxInt(
+            // species without food, or where food doesn't increase with wild levels, cannot be used for this
+            var foodIncreasesWithWildLevels = stats[Stats.Food]?.IncPerWildLevel > 0 && stats[Stats.Food].BaseValue > 0;
+            var wildLevelsFromImprintedFood = !foodIncreasesWithWildLevels ? new MinMaxInt(0, 0) : new MinMaxInt(
                 ((((food / (1 + stats[Stats.Food].MultAffinity)) - stats[Stats.Food].AddWhenTamed) / ((1 + (imprintingBonusRounded + 0.005) * statImprintMultipliers[Stats.Food] * imprintingBonusMultiplier) * stats[Stats.Food].BaseValue)) - 1) / stats[Stats.Food].IncPerWildLevel,
                 ((((food / (1 + stats[Stats.Food].MultAffinity)) - stats[Stats.Food].AddWhenTamed) / ((1 + (imprintingBonusRounded - 0.005) * statImprintMultipliers[Stats.Food] * imprintingBonusMultiplier) * stats[Stats.Food].BaseValue)) - 1) / stats[Stats.Food].IncPerWildLevel);
 
@@ -589,7 +591,7 @@ namespace ARKBreedingStats
 
             var imprintingBonusTorpidityFinal = statImprintMultipliers[Stats.Torpidity] * imprintingBonusMultiplier;
             var imprintingBonusFoodFinal = statImprintMultipliers[Stats.Food] * imprintingBonusMultiplier;
-            var useFoodForChecking = imprintingBonusFoodFinal > 0 && wildLevelsFromImprintedFood.ValidRange;
+            var useFoodForChecking = foodIncreasesWithWildLevels && imprintingBonusFoodFinal > 0 && wildLevelsFromImprintedFood.ValidRange;
 
             for (var torporLevel = wildLevelsFromImprintedTorpor.Min; torporLevel <= wildLevelsFromImprintedTorpor.Max; torporLevel++)
             {

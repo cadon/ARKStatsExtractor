@@ -1,0 +1,20 @@
+@inject Display Display
+
+<input class="input level-input num" type="text" inputmode="decimal" autocomplete="off" aria-label="@Label" aria-invalid="@(_invalid ? "true" : null)" title="@(_invalid ? L["Informe um número a partir de {0}", 0] : null)"
+       value="@(_invalid ? _text : Display.Number(Value, 6))" @onchange="ChangeAsync" />
+
+@code {
+    private bool _invalid;
+    private string _text;
+
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        _invalid = !Display.TryParse(_text, out var value) || value < 0;
+        if (!_invalid) await ValueChanged.InvokeAsync(value);
+    }
+}

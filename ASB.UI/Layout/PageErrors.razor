@@ -1,0 +1,30 @@
+@inherits ErrorBoundary
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IDesktop Desktop
+@if (CurrentException == null)
+{
+    @ChildContent
+}
+else
+{
+    <div class="stack">
+        <div class="page-head"><h1 tabindex="-1">@L["Esta tela encontrou um erro"]</h1></div>
+        <AlertBox Announce="true"><p class="strong">@L["Sua biblioteca não foi afetada."]</p><p>@L["Tente de novo ou abra outra área. Se o erro se repetir, copie os detalhes e relate em “Página deste projeto”, em Configurações."]</p></AlertBox>
+        <div class="row">
+            <button type="button" class="btn btn-primary" @onclick="Recover"><Icon Name="refresh-cw" />@L["Tentar de novo"]</button>
+            <button type="button" class="btn btn-outline" @onclick="() => Desktop.SetClipboard(new ClipboardContent(CurrentException.ToString()))"><Icon Name="copy" />@L["Copiar detalhes"]</button>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object sender, LocationChangedEventArgs e)
+    {
+        if (CurrentException != null) _ = InvokeAsync(Recover);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

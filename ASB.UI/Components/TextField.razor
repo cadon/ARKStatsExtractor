@@ -1,0 +1,27 @@
+@inherits FieldBase
+
+<FieldFrame Id="@Id" Label="@Label" Hint="@Hint" Error="@Error" Class="@Class">
+    @if (Rows > 0)
+    {
+        <textarea id="@Id" class="input" rows="@Rows" value="@Value" @onchange="ChangeAsync" aria-invalid="@Invalid" aria-describedby="@DescribedBy"></textarea>
+    }
+    else
+    {
+        <input id="@Id" class="input" type="@(IsPassword ? "password" : "text")" value="@Value" @onchange="ChangeAsync" list="@List" inputmode="@(IsNumber ? "decimal" : null)"
+               placeholder="@Placeholder" autocomplete="off" spellcheck="false" aria-invalid="@Invalid" aria-describedby="@DescribedBy" />
+    }
+</FieldFrame>
+
+@code {
+    [Parameter] public string Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>Id of a datalist.</summary>
+    [Parameter] public string List { get; set; }
+    [Parameter] public string Placeholder { get; set; }
+    [Parameter] public bool IsNumber { get; set; }
+    [Parameter] public bool IsPassword { get; set; }
+    /// <summary>More than 0: several lines.</summary>
+    [Parameter] public int Rows { get; set; }
+
+    private Task ChangeAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
+}

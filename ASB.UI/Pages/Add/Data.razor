@@ -1,0 +1,109 @@
+@page "/adicionar/dados"
+
+@{
+    var form = Flow.Form;
+    var species = Flow.FindSpecies(form.Species);
+    var stats = StatsOf(species);
+}
+<PageHead Title="@L["Dados da criatura"]" Lead="@(Flow.FilePath != null ? L["Lidos de {0}. Corrija só o que estiver errado.", Path.GetFileName(Flow.FilePath)] : L["Copie os valores do inventário, sem equipamento que altere os stats."])" />
+<FlowLayout Step="1">
+    <Aside>
+        <Summary>
+            <ul class="facts"><Fact Label="@L["Stats preenchidos"]">@L["{0} de {1}", stats.Count(s => !string.IsNullOrWhiteSpace(form.Values[s])), stats.Length]</Fact></ul>
+            <button type="submit" form="f-dados" class="btn btn-primary btn-lg btn-full">@L["Ver resultado"]</button>
+        </Summary>
+    </Aside>
+    <ChildContent>
+        <ErrorForm Id="f-dados" Class="stack-lg" Submit="SubmitAsync">
+            <section class="stack" aria-label="@L["A criatura"]">
+                <TextField Id="species" Label="@L["Espécie"]" Hint="@L["Digite as primeiras letras e escolha na lista."]" List="species-list" @bind-Value="form.Species" @bind-Value:after="StateHasChanged" />
+                <datalist id="species-list">
+                    @foreach (var s in _speciesNames)
+                    {
+                        <option value="@s" @key="s"></option>
+                    }
+                </datalist>
+                <TextField Id="level" Label="@L["Nível total"]" Hint="@L["O nível atual, já com os pontos que você distribuiu."]" IsNumber="true" @bind-Value="form.Level" />
+                <Choice Id="origin" Label="@L["Como você conseguiu a criatura?"]" Hint="@L["Use “Criada por você” para filhotes."]" Options="Origins" @bind-Value="form.Origin" />
+                @if (form.Origin == CreatureOrigin.Tamed)
+                {
+                    <TextField Id="te" Label="@L["Eficácia da domesticação (%)"]" Hint="@L["Deixe vazio se não souber."]" IsNumber="true" @bind-Value="form.Effectiveness" />
+                }
+                @if (form.Origin == CreatureOrigin.Bred)
+                {
+                    <TextField Id="imprint" Label="@L["Imprinting (%)"]" Hint="@L["De 0 a 100, como aparece no jogo."]" IsNumber="true" @bind-Value="form.Imprinting" />
+                }
+            </section>
+            <section aria-labelledby="stats-title" class="stack-md">
+                <div>
+                    <h2 id="stats-title" class="section-title">@L["Valores dos stats"]</h2>
+                    <p class="field-hint">@L["Use o valor máximo. Em “9.000 / 9.460”, digite 9.460."]</p>
+                </div>
+                <div class="fields">
+                    @foreach (var s in stats)
+                    {
+                        <TextField @key="s" Id="@("s-" + s)" Label="@(Display.Stat(s, species) + (Stats.IsPercentage(s) ? " (%)" : null))" IsNumber="true" @bind-Value="form.Values[s]" />
+                    }
+                </div>
+            </section>
+            <details>
+                <summary>@L["Mais opções do cálculo"]</summary>
+                <div class="stack">
+                    <fieldset class="field">
+                        <legend class="field-label">@L["Stats em que você nunca colocou pontos"]</legend>
+                        <p class="field-hint">@L["Reduz as combinações possíveis. Oxigênio e Comida já vêm marcados, porque quase ninguém usa."]</p>
+                        <div class="options">
+                            @foreach (var s in stats.Where(s => s != Stats.Torpidity))
+                            {
+                                <label class="option" @key="s"><input type="checkbox" checked="@form.NeverLeveled[s]" @onchange="e => SetNeverLeveled(s, (bool)e.Value!)" />@Display.Stat(s, species)</label>
+                            }
+                        </div>
+                    </fieldset>
+                    @if (form.Origin == CreatureOrigin.Tamed)
+                    {
+                        <Check Id="mutagen" Label="@L["Recebeu Mutagen"]" @bind-Value="form.Mutagen" />
+                        <SelectField Id="bonded" Class="max" Label="@L["Nível da habilidade Bonded Taming"]" Hint="@L["Só no Ascended. Deixe “Nenhum” se você não usa."]" Options="BondedRanks" @bind-Value="form.BondedTamingRank" />
+                    }
+                </div>
+            </details>
+        </ErrorForm>
+    </ChildContent>
+</FlowLayout>
+
+@code {
+    private const int MaxBondedTamingRank = 5;
+    private string[] _speciesNames;
+
+    [Inject] private AddFlow Flow { get; set; }
+
+    private Option<CreatureOrigin>[] Origins =>
+    [
+        new(CreatureOrigin.Wild, L["Selvagem"]),
+        new(CreatureOrigin.Tamed, L["Domada"]),
+        new(CreatureOrigin.Bred, L["Criada por você"])
+    ];
+
+    private Option<int>[] BondedRanks => Enumerable.Range(0, MaxBondedTamingRank + 1).Select(i => new Option<int>(i, i == 0 ? L["Nenhum"] : i.ToString())).ToArray();
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _speciesNames = Values.V.Species.Where(s => s.IsDomesticable).Select(Display.Species).Distinct().Order().ToArray();
+    }
+
+    private static int[] StatsOf(Species species) => Display.StatOrder.Where(s => species == null ? Display.MainStats.Contains(s) || s == Stats.Torpidity : species.UsesStat(s)).ToArray();
+
+    private void SetNeverLeveled(int stat, bool value)
+    {
+        Flow.Form.NeverLeveled[stat] = value;
+        Flow.Form.NeverLeveledChanged = true;
+    }
+
+    private async Task<IReadOnlyList<FieldError>> SubmitAsync()
+    {
+        await Task.Yield();
+        var errors = Flow.Submit();
+        if (errors.Count == 0) State.Go("/adicionar/resultado");
+        return errors;
+    }
+}

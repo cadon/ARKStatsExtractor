@@ -1,0 +1,34 @@
+@inherits FieldBase
+@inject Display Display
+
+@* A number that is used immediately. An invalid input is explained and not used. *@
+<FieldFrame Id="@Id" Label="@Label" Hint="@Hint" Error="@_error" Class="@Class">
+    <input id="@Id" class="input" type="text" inputmode="decimal" value="@(_text ?? Display.Number(Value, Decimals))" @onchange="ChangeAsync" autocomplete="off"
+           aria-invalid="@(_error == null ? null : "true")" aria-describedby="@Description" />
+</FieldFrame>
+
+@code {
+    private string _error;
+    private string _text;
+
+    [Parameter] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+    [Parameter] public double Min { get; set; }
+    [Parameter] public double Max { get; set; } = double.MaxValue;
+    [Parameter] public int Decimals { get; set; }
+
+    private string Description => _error != null ? Hint != null ? $"{Id}-e {Id}-h" : Id + "-e" : Hint != null ? Id + "-h" : null;
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString();
+        if (Display.TryParse(text, out var value) && value >= Min && value <= Max && Math.Abs(value - Math.Round(value, Decimals)) < 1e-9)
+        {
+            (_error, _text) = (null, null);
+            await ValueChanged.InvokeAsync(value);
+            return;
+        }
+        _text = text;
+        _error = Max == double.MaxValue ? L["Informe um número a partir de {0}", Min] : L["Informe um número de {0} a {1}", Min, Max];
+    }
+}

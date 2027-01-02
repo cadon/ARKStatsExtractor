@@ -1,0 +1,107 @@
+@{
+    var p = Preferences.Current;
+    var detected = ExportFolder.Detect().Where(d => !Folder.Paths.Contains(d, StringComparer.OrdinalIgnoreCase)).ToArray();
+}
+<div class="card card-pad stack">
+    <div>
+        <h2 class="subtitle">@L["Pasta das criaturas exportadas"]</h2>
+        @if (Folder.Path == null)
+        {
+            <p class="muted">@L["Escolha a pasta DinoExports do jogo para importar com um clique."]</p>
+        }
+        else
+        {
+            <p class="any">@Folder.Path</p>
+            @if (!Directory.Exists(Folder.Path))
+            {
+                <AlertBox Tone="warn">@L["Esta pasta não foi encontrada."]</AlertBox>
+            }
+        }
+    </div>
+    <div class="row">
+        <button type="button" class="btn btn-outline" @onclick="Actions.ChooseExportFolderAsync"><Icon Name="folder-open" />@L["Escolher pasta"]</button>
+        @foreach (var d in detected)
+        {
+            <button @key="d" type="button" class="btn btn-ghost" title="@d" @onclick="() => Use(d)">@L["Usar a encontrada em {0}", Shorten(d)]</button>
+        }
+        @if (Folder.Path != null)
+        {
+            <button type="button" class="btn btn-ghost" @onclick="Actions.AddExportFolderAsync"><Icon Name="plus" />@L["Usar mais uma pasta"]</button>
+        }
+    </div>
+    @if (Folder.Paths.Count > 1)
+    {
+        <ul class="items flush">
+            @foreach (var folder in Folder.Paths.Skip(1))
+            {
+                <li @key="folder">
+                    <span class="grow any">@folder</span>
+                    <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Não usar a pasta {0}", folder]" title="@L["Remover"]" @onclick="() => Actions.RemoveExportFolder(folder)"><Icon Name="x" /></button>
+                </li>
+            }
+        </ul>
+    }
+    <Check Id="watch" Label="@L["Avisar quando uma criatura for exportada"]" Value="p.ExportFolderWatched" ValueChanged="Watch" />
+    @if (p.ExportFolderWatched)
+    {
+        <Check Id="auto-add" Label="@L["Adicionar direto à biblioteca"]" Hint="@L["Quando os níveis têm um resultado só. As outras esperam por você."]" Value="p.AddExportedAutomatically" ValueChanged="v => Preferences.Update(x => x.AddExportedAutomatically = v)" />
+    }
+</div>
+<ExportGunCard />
+<div class="card card-pad stack">
+    <h2 class="subtitle">@L["Ao importar"]</h2>
+    <div class="fields">
+        <TextField Id="def-owner" Label="@L["Dono"]" List="owner-list" Value="@p.DefaultOwner" ValueChanged="v => Preferences.Update(x => x.DefaultOwner = v)" />
+        <TextField Id="def-tribe" Label="@L["Tribo"]" List="tribe-list" Value="@p.DefaultTribe" ValueChanged="v => Preferences.Update(x => x.DefaultTribe = v)" />
+        <TextField Id="def-server" Label="@L["Servidor"]" List="server-list" Value="@p.DefaultServer" ValueChanged="v => Preferences.Update(x => x.DefaultServer = v)" />
+    </div>
+    <p class="field-hint">@L["Usados quando o arquivo não traz essa informação."]</p>
+    <div class="checks">
+        <Check Id="tamer" Label="@L["Quem domou é o dono"]" Value="p.TamerIsOwner" ValueChanged="v => Preferences.Update(x => x.TamerIsOwner = v)" />
+        <Check Id="auto-name" Label="@L["Dar nome pelo meu primeiro padrão"]" Value="p.ApplyNamePatternOnImport" ValueChanged="v => Preferences.Update(x => x.ApplyNamePatternOnImport = v)" />
+        <Check Id="gun-server" Label="@L["Usar a configuração de servidor do mod Export Gun"]" Hint="@L["O mod exporta a configuração junto com a criatura."]" Value="p.ServerSettingsFromExportGun" ValueChanged="v => Preferences.Update(x => x.ServerSettingsFromExportGun = v)" />
+        <Check Id="sound-import" Label="@L["Tocar um som"]" Hint="@L["Grave se alguma criatura precisa da sua atenção."]" Value="p.ImportSound" ValueChanged="v => Preferences.Update(x => x.ImportSound = v)" />
+        <Check Id="copy-name" Label="@L["Copiar o nome"]" Hint="@L["Para colar no jogo. Vale quando a criatura é adicionada direto."]" Value="p.CopyNameAfterImport" ValueChanged="v => Preferences.Update(x => x.CopyNameAfterImport = v)" />
+    </div>
+    <div class="fields-wide">
+        <SelectField Id="after-import" Label="@L["Arquivo depois de adicionar"]" Hint="@L["Só vale para as pastas acima."]" Options="AfterImport" Value="p.AfterImport" ValueChanged="@((ImportedFile a) => Preferences.Update(x => x.AfterImport = a))" />
+        <NumberField Id="min-te" Label="@L["Eficácia mínima ao domar (%)"]" Hint="@L["Um valor maior reduz as combinações possíveis."]" Max="100" Decimals="1" Value="p.MinimumEffectiveness * 100" ValueChanged="v => Preferences.Update(x => x.MinimumEffectiveness = v / 100)" />
+    </div>
+    <NumberField Id="confirm-over" Class="max" Label="@L["Confirmar antes de importar mais de"]" Hint="@L["Quantidade de arquivos de uma vez. 0 para nunca perguntar."]" Max="100000" Value="p.ConfirmImportOver" ValueChanged="v => Preferences.Update(x => x.ConfirmImportOver = (int)v)" />
+    <NameLists />
+</div>
+<div class="card card-pad stack" id="savegames">
+    <div>
+        <h2 class="subtitle">@L["Savegames do Evolved"]</h2>
+        <p class="muted">@L["Quais criaturas entram ao importar um savegame."]</p>
+    </div>
+    <TextField Id="save-tribe" Class="max" Label="@L["Só da tribo"]" Hint="@L["Vazio para todas. Separe várias com vírgulas."]" List="tribe-list" Value="@p.SavegameTribe" ValueChanged="v => Preferences.Update(x => x.SavegameTribe = v)" />
+    <div class="checks">
+        <Check Id="save-cryo" Label="@L["Incluir as que estão em cryopods"]" Value="p.SavegameCryopods" ValueChanged="v => Preferences.Update(x => x.SavegameCryopods = v)" />
+        <Check Id="save-babies" Label="@L["Incluir filhotes sem dono"]" Value="p.SavegameUnclaimedBabies" ValueChanged="v => Preferences.Update(x => x.SavegameUnclaimedBabies = v)" />
+        <Check Id="save-unknown" Label="@L["Ignorar espécies desconhecidas"]" Value="p.SavegameIgnoreUnknownSpecies" ValueChanged="v => Preferences.Update(x => x.SavegameIgnoreUnknownSpecies = v)" />
+    </div>
+</div>
+<SavegameServersCard />
+
+@code {
+    [Inject] private ExportFolder Folder { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+
+    private Option<ImportedFile>[] AfterImport => [new(ImportedFile.Keep, L["Deixar onde está"]), new(ImportedFile.Move, L["Mover para a subpasta “{0}”", ExportedFiles.FolderName]), new(ImportedFile.Delete, L["Mandar para a Lixeira"])];
+
+    private void Use(string folder)
+    {
+        Preferences.Update(p => p.ExportFolder = folder);
+        Actions.UseExportFolder(folder);
+    }
+
+    private void Watch(bool watch)
+    {
+        Preferences.Update(p => p.ExportFolderWatched = watch);
+        if (Folder.Path != null) Actions.UseExportFolder(Folder.Path);
+    }
+
+    /// <summary>The end of the path is the same for all installations.</summary>
+    private static string Shorten(string path) => path.Length <= 40 ? path : path[..40] + "…";
+}

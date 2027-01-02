@@ -1,0 +1,30 @@
+@inject Browser Browser
+
+<div class="page-head">
+    <div>
+        <h1 tabindex="-1">@Title</h1>
+        @if (!string.IsNullOrEmpty(Lead))
+        {
+            <p>@Lead</p>
+        }
+    </div>
+    @if (ChildContent != null)
+    {
+        <div class="page-actions">@ChildContent</div>
+    }
+</div>
+
+@code {
+    private string _shownTitle;
+
+    [Parameter, EditorRequired] public string Title { get; set; }
+    [Parameter] public string Lead { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shownTitle == Title) return;
+        _shownTitle = Title;
+        await Browser.SetTitleAsync($"{Title} – ARK Smart Breeding", firstRender);
+    }
+}

@@ -1,0 +1,22 @@
+@inject Display Display
+
+<input class="input level-input num" type="text" inputmode="numeric" autocomplete="off" aria-label="@Label" aria-invalid="@(_invalid ? "true" : null)" title="@(_invalid ? L["Informe um número inteiro de {0} a {1}", Min, Max] : null)"
+       value="@(_invalid ? _text : Value.ToString())" @onchange="ChangeAsync" />
+
+@code {
+    private bool _invalid;
+    private string _text;
+
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter] public int Min { get; set; }
+    [Parameter] public int Max { get; set; } = 1000;
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        _invalid = !int.TryParse(_text, out var value) || value < Min || value > Max;
+        if (!_invalid) await ValueChanged.InvokeAsync(value);
+    }
+}

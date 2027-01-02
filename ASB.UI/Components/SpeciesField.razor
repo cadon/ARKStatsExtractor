@@ -1,0 +1,34 @@
+@inherits FieldBase
+@inject AddFlow Flow
+
+<FieldFrame Id="@Id" Label="@Label" Hint="@(Hint ?? L["Digite as primeiras letras e escolha na lista."])" Error="@_error" Class="max">
+    <input id="@Id" class="input" type="text" list="@(Id + "-list")" value="@(_text ?? (Value == null ? null : Display.Species(Value)))" @onchange="ChangeAsync" autocomplete="off" spellcheck="false"
+           aria-invalid="@(_error == null ? null : "true")" aria-describedby="@($"{Id}-e {Id}-h")" />
+</FieldFrame>
+<datalist id="@(Id + "-list")">
+    @foreach (var name in _names)
+    {
+        <option value="@name" @key="name"></option>
+    }
+</datalist>
+
+@code {
+    private string[] _names;
+    private string _text;
+    private string _error;
+
+    [Parameter] public Species Value { get; set; }
+    [Parameter] public EventCallback<Species> ValueChanged { get; set; }
+
+    protected override void OnInitialized() => _names = Values.V.Species.Where(s => s.IsDomesticable).Select(Display.Species).Distinct().Order().ToArray();
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        var species = Flow.FindSpecies(_text);
+        _error = species == null ? L["Escolha uma espécie da lista"] : null;
+        if (species == null) return;
+        _text = null;
+        await ValueChanged.InvokeAsync(species);
+    }
+}

@@ -1,0 +1,50 @@
+@page "/biblioteca/criatura/{Guid:guid}"
+@page "/biblioteca/criatura/{Guid:guid}/{Tab}"
+
+@{
+    var c = Creature;
+}
+@if (c == null)
+{
+    <PageHead Title="@L["Criatura não encontrada"]"><a class="btn btn-outline" href="biblioteca">@L["Ir para a biblioteca"]</a></PageHead>
+    return;
+}
+<PageHead Title="@(string.IsNullOrWhiteSpace(c.name) ? L["Sem nome"] : c.name)" Lead="@($"{Display.Species(c.Species)}, {Display.Sex(c.sex).ToLower(L.Culture)}, {L["nível {0}", Display.Number(c.Level)]}")">
+    <a class="btn btn-outline" href="biblioteca"><Icon Name="chevron-left" />@L["Biblioteca"]</a>
+    @if (!c.flags.HasFlag(CreatureFlags.Neutered))
+    {
+        <a class="btn btn-outline" href="@($"breeding?criatura={c.guid}")"><Icon Name="heart-handshake" />@L["Ver pares"]</a>
+    }
+</PageHead>
+<nav class="tabs" aria-label="@L["Partes da ficha"]">
+    @foreach (var (path, label) in Tabs)
+    {
+        <a @key="path" href="@($"biblioteca/criatura/{c.guid}{path}")" aria-current="@(path.TrimStart('/') == (Tab ?? "") ? "page" : null)">@label</a>
+    }
+</nav>
+@switch (Tab)
+{
+    case "linhagem":
+        <Lineage Creature="c" />
+        break;
+    case "cores":
+        <CreatureColorsAndCommands Creature="c" />
+        break;
+    default:
+        <CreatureEditor @key="c.guid" Creature="c" />
+        break;
+}
+
+@code {
+    [Parameter] public Guid Guid { get; set; }
+    [Parameter] public string Tab { get; set; }
+
+    [Inject] private LibraryView View { get; set; }
+
+    private Creature Creature => Library.Creatures.FirstOrDefault(c => c.guid == Guid);
+
+    private (string path, string label)[] Tabs => [("", L["Dados"]), ("/linhagem", L["Linhagem"]), ("/cores", L["Cores e comandos"])];
+
+    // the creature is also selected when the user goes back to the library
+    protected override void OnParametersSet() => View.Select(Guid);
+}

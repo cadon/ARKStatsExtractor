@@ -1,0 +1,30 @@
+@if (IsPending)
+{
+    <Tag Tone="warn" Icon="circle-question-mark">@L["Falta escolher"]</Tag>
+}
+else
+{
+    switch (Row.State)
+    {
+        case CompareState.First:
+            <Tag Icon="star">@L["Primeiro da espécie"]</Tag>
+            break;
+        case CompareState.Above:
+            <Tag Tone="good" Icon="trending-up">@L["Recorde, {0} acima", Row.Difference]</Tag>
+            break;
+        case CompareState.Same:
+            <Tag Icon="equal">@L["Igual ao melhor"]</Tag>
+            break;
+        case CompareState.Below:
+            <Tag Tone="quiet" Icon="arrow-down">@L["{0} abaixo", -Row.Difference]</Tag>
+            break;
+        default:
+            <Tag Tone="quiet" Icon="circle-question-mark">@L["Não dá para saber"]</Tag>
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public StatComparison Row { get; set; }
+    [Parameter] public bool IsPending { get; set; }
+}

@@ -1,0 +1,23 @@
+@inject LibraryService Library
+
+@* Suggestions for owner, tribe and server. *@
+@foreach (var (id, names) in Lists)
+{
+    <datalist id="@id" @key="id">
+        @foreach (var name in names)
+        {
+            <option value="@name" @key="name"></option>
+        }
+    </datalist>
+}
+
+@code {
+    private IEnumerable<(string id, IEnumerable<string> names)> Lists =>
+    [
+        ("owner-list", Names(c => c.owner)),
+        ("tribe-list", Names(c => c.tribe)),
+        ("server-list", Names(c => c.server))
+    ];
+
+    private IEnumerable<string> Names(Func<Creature, string> value) => Library.Creatures.Select(value).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().Order();
+}

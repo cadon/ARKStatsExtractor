@@ -1,0 +1,23 @@
+@inject Display Display
+
+@* Value of a stat. Percentages are entered as in the game, e.g. 450 for 450%. Empty: no target. *@
+<input class="input level-input num" type="text" inputmode="decimal" autocomplete="off" aria-label="@(Label + (IsPercentage ? " (%)" : null))" aria-invalid="@(_invalid ? "true" : null)" placeholder="@(IsPercentage ? "%" : null)"
+       value="@(_invalid ? _text : Value <= 0 ? null : Display.Number(IsPercentage ? Value * 100 : Value))" @onchange="ChangeAsync" />
+
+@code {
+    private bool _invalid;
+    private string _text;
+
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter] public bool IsPercentage { get; set; }
+    [Parameter] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        var value = 0d;
+        _invalid = !string.IsNullOrWhiteSpace(_text) && (!Display.TryParse(_text, out value) || value < 0);
+        if (!_invalid) await ValueChanged.InvokeAsync(IsPercentage ? value / 100 : value);
+    }
+}

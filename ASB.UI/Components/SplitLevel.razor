@@ -1,0 +1,19 @@
+@* Mutation levels are written after the wild levels, e.g. "45+2". *@
+@if (Wild < 0)
+{
+    <text>?</text>
+}
+else if (Mutated > 0)
+{
+    <span class="split-level"><span aria-hidden="true">@Wild<span class="mutated">+@Mutated</span></span><span class="sr-only">@L["{0}, mais {1} de mutação", Wild, Mutated]</span></span>
+}
+else
+{
+    @Wild
+}
+
+@code {
+    /// <summary>Negative: unknown.</summary>
+    [Parameter, EditorRequired] public int Wild { get; set; }
+    [Parameter] public int Mutated { get; set; }
+}

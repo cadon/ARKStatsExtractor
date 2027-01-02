@@ -1,0 +1,24 @@
+@* Number of creatures per level. *@
+@{
+    var max = Values.DefaultIfEmpty(0).Max();
+    var counts = Enumerable.Range(0, max + 1).Select(l => Values.Count(v => v == l)).ToArray();
+    var highest = Math.Max(1, counts.Max());
+}
+<figure class="stack-sm">
+    <ul class="bars" aria-hidden="true">
+        @foreach (var (count, level) in counts.Select((c, i) => (c, i)))
+        {
+            <li @key="level" style="height:@(100 * count / highest)%" title="@L["Nível {0}: {1}", level, L.Count(count, "{0} criatura", "{0} criaturas")]"></li>
+        }
+    </ul>
+    <div class="row row-between muted small num" aria-hidden="true"><span>0</span><span>@max</span></div>
+    @if (Values.Length > 0)
+    {
+        <figcaption>@L["{0}: do nível {1} ao {2}, metade das criaturas tem {3} ou mais.", Label, Values.Min(), max, Values.Order().ElementAt(Values.Length / 2)]</figcaption>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public int[] Values { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; }
+}

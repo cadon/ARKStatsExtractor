@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <OriginalTests>..\ARKBreedingStats.Tests\</OriginalTests>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest.TestAdapter" Version="3.1.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ASB.Core\ASB.Core.csproj" />
+    <ProjectReference Include="..\ASB.UI\ASB.UI.csproj" />
+  </ItemGroup>
+
+  <!-- The same tests and recorded results as for the original application, so both have to give identical results. -->
+  <ItemGroup>
+    <Compile Include="$(OriginalTests)Reference\ReferenceFile.cs" Link="Reference\ReferenceFile.cs" />
+    <Compile Include="$(OriginalTests)Reference\TestGame.cs" Link="Reference\TestGame.cs" />
+    <Compile Include="$(OriginalTests)Reference\BreedingCases.cs" Link="Reference\BreedingCases.cs" />
+    <Compile Include="$(OriginalTests)Reference\ExtractionReferenceTests.cs" Link="Reference\ExtractionReferenceTests.cs" />
+    <Compile Include="$(OriginalTests)Reference\ImportReferenceTests.cs" Link="Reference\ImportReferenceTests.cs" />
+    <Compile Include="$(OriginalTests)Reference\LibraryReferenceTests.cs" Link="Reference\LibraryReferenceTests.cs" />
+    <Compile Include="$(OriginalTests)LevelAllocationSolverTests.cs" Link="Reference\LevelAllocationSolverTests.cs" />
+    <Compile Include="$(OriginalTests)StatResultTests.cs" Link="Reference\StatResultTests.cs" />
+    <None Include="$(OriginalTests)Reference\Data\**" LinkBase="Reference\Data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

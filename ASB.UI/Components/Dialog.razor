@@ -1,0 +1,55 @@
+@implements IAsyncDisposable
+@inject Browser Browser
+
+<dialog @ref="_dialog" class="@Class" aria-labelledby="@(Id + "-title")" data-light-dismiss="@(IsSheet ? "" : null)" tabindex="-1">
+    @if (IsSheet)
+    {
+        <div class="sheet-head"><h2 id="@(Id + "-title")">@Title</h2><button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Fechar"]" @onclick="OnClose"><Icon Name="x" /></button></div>
+        <div class="sheet-body">@ChildContent</div>
+    }
+    else
+    {
+        <h2 id="@(Id + "-title")">@Title</h2>
+        @ChildContent
+        @if (Actions != null)
+        {
+            <div class="modal-actions">@Actions</div>
+        }
+    }
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private DotNetObjectReference<Dialog> _reference;
+
+    [Parameter, EditorRequired] public string Id { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; }
+    /// <summary>Panel at the side instead of a box in the center.</summary>
+    [Parameter] public bool IsSheet { get; set; }
+    [Parameter] public bool IsWide { get; set; }
+    /// <summary>The owner has to remove the dialog.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Selector of the element that gets the focus after closing. Null: the one that had it before.</summary>
+    [Parameter] public string ReturnFocus { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+    [Parameter] public RenderFragment Actions { get; set; }
+
+    private string Class => IsSheet ? "sheet" : IsWide ? "modal modal-wide" : "modal";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _reference = DotNetObjectReference.Create(this);
+        await Browser.OpenDialogAsync(_dialog, _reference, Id);
+    }
+
+    [JSInvokable]
+    public Task RequestClose() => InvokeAsync(OnClose.InvokeAsync);
+
+    public async ValueTask DisposeAsync()
+    {
+        _reference?.Dispose();
+        if (ReturnFocus != null) await Browser.FocusAsync(ReturnFocus, "main h1");
+        else await Browser.CloseDialogAsync(Id);
+    }
+}

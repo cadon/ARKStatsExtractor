@@ -1,0 +1,73 @@
+<div class="card">
+    <div class="card-line"><h2 class="subtitle">@L["Comida e imprinting"]</h2></div>
+    <div class="card-pad stack">
+        <SpeciesField Id="r-species" Label="@L["Espécie"]" Value="_species" ValueChanged="Use" />
+        <Clock>
+        @if (_species != null && Raising.TimesOf(_species) is { } times && _food != null)
+        {
+            var from = From;
+            <div class="fields">
+                <NumberField Id="r-from" Label="@L["Do crescimento (%)"]" Max="100" Decimals="1" Value="from" ValueChanged="v => (_from, _growing) = (v, null)" />
+                <NumberField Id="r-to" Label="@L["Até (%)"]" Max="100" Decimals="1" Value="_to" ValueChanged="v => _to = v" />
+                <SelectField Id="r-food" Label="@L["Comida"]" Options="Raising.FoodsOf(_species).Select(f => new Option<string>(f, f)).ToArray()" @bind-Value="_food" @bind-Value:after="StateHasChanged" />
+            </div>
+            @* changes that only come from the time are not announced *@
+            <div role="@(_growing == null ? "status" : null)">
+            <ul class="facts">
+                <Fact Label="@L["Quantidade"]">@(_to > from && Raising.FoodNeeded(_species, _food, from / 100, _to / 100) is { } amount ? L["{0} de {1}", Display.Number(amount), _food] : "–")</Fact>
+                <Fact Label="@L["Tempo nesse período"]">@Display.Duration(times.Maturation * Math.Max(0, (_to - from) / 100))</Fact>
+                <Fact Label="@L["Bebê, até 10%"]">@Display.Duration(times.Baby)</Fact>
+                <Fact Label="@L["Crescimento completo"]">@Display.Duration(times.Maturation)</Fact>
+                @if (Raising.Imprinting(_species) is { } imprinting)
+                {
+                    <Fact Label="@L["Imprinting"]">@(imprinting.gain >= 1 ? L["1 cuidado dá 100%"] : L["{0} por cuidado, a cada {1}", Display.Percent(imprinting.gain), Display.Duration(imprinting.interval)])</Fact>
+                }
+            </ul>
+            </div>
+        }
+        else if (_species != null)
+        {
+            <p class="muted">@L["Esta espécie não tem dados de criação."]</p>
+        }
+        </Clock>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] CommonFoods = ["Raw Meat", "Mejoberry", "Berries", "Raw Fish Meat"];
+
+    private Species _species;
+    private string _food;
+    private Creature _growing;
+    private double _from;
+    private double _to = 10;
+
+    [Inject] private RaisingService Raising { get; set; }
+    [Inject] private BreedingView View { get; set; }
+
+    [Inject] private TrackingService Tracking { get; set; }
+
+    /// <summary>
+    /// Follows the creature that is growing until the user enters another value.
+    /// </summary>
+    private double From => _growing == null ? _from : Math.Round(100 * Raising.MaturationOf(_growing), 1);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        var first = Tracking.Growing.FirstOrDefault();
+        Use(first?.Species ?? View.Species);
+        if (first == null) return;
+        _growing = first;
+        _to = From < 10 ? 10 : 100;
+    }
+
+    private void Use(Species species)
+    {
+        (_from, _growing) = (From, null);
+        _species = species;
+        // babies usually get what is easy to find
+        var foods = Raising.FoodsOf(species);
+        _food = CommonFoods.FirstOrDefault(foods.Contains) ?? foods.FirstOrDefault();
+    }
+}

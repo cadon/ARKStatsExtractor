@@ -1,0 +1,120 @@
+@{
+    var timers = Tracking.Timers.ToArray();
+}
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="card">
+        <div class="card-line row row-between">
+            <h2 class="subtitle">@L["Seus timers"]</h2>
+            @if (timers.Length > 1)
+            {
+                <div class="row row-tight">
+                    <button type="button" class="btn btn-outline" @onclick="() => Tracking.ExtendAll(TimeSpan.FromMinutes(-5))">@L["Todos -5 min"]</button>
+                    <button type="button" class="btn btn-outline" @onclick="() => Tracking.ExtendAll(TimeSpan.FromMinutes(5))">@L["Todos +5 min"]</button>
+                    <button type="button" class="btn btn-ghost" @onclick="RemoveEnded"><Icon Name="trash-2" />@L["Remover encerrados"]</button>
+                </div>
+            }
+        </div>
+        @if (timers.Length == 0)
+        {
+            <div class="empty"><p>@L["Crie um timer para ser avisado com som e mensagem."]</p></div>
+        }
+        else
+        {
+            <Clock>
+                <ul class="items">
+                    @foreach (var t in timers)
+                    {
+                        var remaining = TrackingService.Remaining(t);
+                        <li @key="t">
+                            <div class="grow">
+                                <p class="strong any">@t.name</p>
+                                <p class="muted">@(remaining <= TimeSpan.Zero ? L["Terminou {0}", Display.Date(t.time)] : t.timerIsRunning ? Display.Date(t.time) : L["Pausado"])</p>
+                            </div>
+                            <p class="table-big num">@(remaining <= TimeSpan.Zero ? L["Terminou"] : Display.Countdown(remaining))</p>
+                            <div class="row row-tight">
+                                <button type="button" class="btn btn-outline" aria-label="@L["Somar 5 minutos a {0}", t.name]" @onclick="() => Tracking.Extend(t, TimeSpan.FromMinutes(5))">@L["+5 min"]</button>
+                                @if (remaining > TimeSpan.Zero)
+                                {
+                                    <button type="button" class="btn btn-outline btn-icon" aria-label="@(t.timerIsRunning ? L["Pausar {0}", t.name] : L["Continuar {0}", t.name])" @onclick="() => Tracking.Toggle(t)"><Icon Name="@(t.timerIsRunning ? "pause" : "play")" /></button>
+                                }
+                                <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover {0}", t.name]" @onclick="() => Remove(t)"><Icon Name="trash-2" /></button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </Clock>
+        }
+    </div>
+    <aside aria-label="@L["Novo timer"]">
+        <div class="card">
+            <div class="card-body stack-md">
+                <h2 class="subtitle">@L["Novo timer"]</h2>
+                <ErrorForm Id="f-timer" Class="stack-md" Submit="AddAsync">
+                    <TextField Id="t-name" Label="@L["Nome"]" @bind-Value="_name" />
+                    <div class="fields-3">
+                        <TextField Id="t-hours" Label="@L["Horas"]" IsNumber="true" @bind-Value="_hours" />
+                        <TextField Id="t-minutes" Label="@L["Minutos"]" IsNumber="true" @bind-Value="_minutes" />
+                        <TextField Id="t-seconds" Label="@L["Segundos"]" IsNumber="true" @bind-Value="_seconds" />
+                    </div>
+                    <div class="row row-tight" role="group" aria-label="@L["Durações comuns"]">
+                        @foreach (var minutes in CommonMinutes)
+                        {
+                            <button type="button" @key="minutes" class="btn btn-soft" @onclick="() => Use(minutes)">@Display.Duration(TimeSpan.FromMinutes(minutes))</button>
+                        }
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full"><Icon Name="timer" />@L["Iniciar timer"]</button>
+                </ErrorForm>
+                <Check Id="t-sound" Label="@L["Tocar um som no fim"]" Value="Preferences.Current.TimerSound" ValueChanged="v => Preferences.Update(p => p.TimerSound = v)" />
+            </div>
+        </div>
+    </aside>
+</div>
+
+@code {
+    private static readonly int[] CommonMinutes = [5, 15, 30, 60];
+
+    private string _name, _hours, _minutes, _seconds;
+
+    [Inject] private TrackingService Tracking { get; set; }
+
+    private Task<IReadOnlyList<FieldError>> AddAsync()
+    {
+        var errors = new List<FieldError>();
+        if (string.IsNullOrWhiteSpace(_name)) errors.Add(new FieldError("t-name", L["Informe um nome"]));
+        var parts = new[] { ("t-hours", _hours), ("t-minutes", _minutes), ("t-seconds", _seconds) }.Select(p =>
+        {
+            if (string.IsNullOrWhiteSpace(p.Item2)) return 0;
+            if (Display.TryParse(p.Item2, out var value) && value is >= 0 and <= 10000) return value;
+            errors.Add(new FieldError(p.Item1, L["Informe um número a partir de 0"]));
+            return 0;
+        }).ToArray();
+        var duration = TimeSpan.FromHours(parts[0]) + TimeSpan.FromMinutes(parts[1]) + TimeSpan.FromSeconds(parts[2]);
+        if (errors.Count == 0 && duration <= TimeSpan.Zero) errors.Add(new FieldError("t-minutes", L["Informe a duração"]));
+        if (errors.Count == 0)
+        {
+            Tracking.AddTimer(_name.Trim(), duration);
+            Toaster.Show(L["Timer iniciado: {0}", _name.Trim()], Display.Duration(duration));
+            _name = _hours = _minutes = _seconds = null;
+        }
+        return Task.FromResult<IReadOnlyList<FieldError>>(errors);
+    }
+
+    private void Use(int minutes) => (_hours, _minutes, _seconds) = (minutes >= 60 ? (minutes / 60).ToString() : null, minutes % 60 > 0 ? (minutes % 60).ToString() : null, null);
+
+    private void RemoveEnded()
+    {
+        var ended = Tracking.RemoveEnded();
+        if (ended.Count == 0) Toaster.Show(L["Nenhum timer terminou"]);
+        else Toaster.ShowUndo(L.Count(ended.Count, "{0} timer removido", "{0} timers removidos"), L["Desfazer: remover os timers"], () =>
+        {
+            foreach (var timer in ended) Tracking.Restore(timer);
+            return Task.CompletedTask;
+        });
+    }
+
+    private void Remove(TimerListEntry timer)
+    {
+        Tracking.Remove(timer);
+        Toaster.ShowUndo(L["Timer removido: {0}", timer.name], L["Desfazer: remover o timer"], () => { Tracking.Restore(timer); return Task.CompletedTask; });
+    }
+}

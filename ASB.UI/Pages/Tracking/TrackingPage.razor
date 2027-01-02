@@ -1,0 +1,45 @@
+@page "/acompanhamento"
+@page "/acompanhamento/{Tab}"
+
+<PageHead Title="@L["Acompanhamento"]" Lead="@L["Filhotes, timers e domesticação em andamento."]" />
+<Clock>
+<nav class="tabs" aria-label="@L["Partes do acompanhamento"]">
+    @foreach (var (path, label, count) in Tabs)
+    {
+        <a @key="path" href="@("acompanhamento" + (path == "" ? null : "/" + path))" aria-current="@(path == (Tab ?? "") ? "page" : null)">@label@if (count > 0) { <span class="num">@count</span> }</a>
+    }
+</nav>
+</Clock>
+@switch (Tab)
+{
+    case "timers":
+        <TimersTab />
+        break;
+    case "domesticacao":
+        <TamingTab />
+        break;
+    case "anotacoes":
+        <NotesTab />
+        break;
+    case "pessoas":
+        <PeopleTab />
+        break;
+    default:
+        <OffspringTab />
+        break;
+}
+
+@code {
+    [Parameter] public string Tab { get; set; }
+
+    [Inject] private TrackingService Tracking { get; set; }
+
+    private (string path, string label, int count)[] Tabs =>
+    [
+        ("", L["Filhotes"], Tracking.Incubations.Count() + Tracking.Growing.Count()),
+        ("timers", L["Timers"], Tracking.Timers.Count()),
+        ("domesticacao", L["Domesticação"], 0),
+        ("anotacoes", L["Anotações"], Library.Current.noteList?.Count ?? 0),
+        ("pessoas", L["Jogadores e tribos"], (Library.Current.players?.Count ?? 0) + (Library.Current.tribes?.Count ?? 0))
+    ];
+}

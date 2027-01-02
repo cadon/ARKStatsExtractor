@@ -1,0 +1,213 @@
+ASE Rex BestNextGen default: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen weighted: 15 pairs ED ET EP AD AT MD SD MT ST OD CD AP OT CT MP
+ASE Rex BestNextGen odd and even: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen limit 2: 15 pairs ED AD EP MD AP MP ER SD OD AR EL SP OP MR AL
+ASE Rex BestNextGen limit 2 for one partner: 15 pairs ED ET AD AT EP MD AP MT MP CD ER SD OD ST AR
+ASE Rex BestNextGen waiting: 15 pairs ED ET AD AT EP MD AP MT EJ MP AJ CD ER CT SD
+ASE Rex BestNextGen cryopods: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen best of female: 7 pairs ED AD MD CD SD OD QD
+ASE Rex BestNextGen level limit: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen mutation levels: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen ignore sex: 15 pairs DE TD TE DA EA PD TA PE TP ME DM PA TM MA PM
+ASE Rex BestNextGen same species: 15 pairs ED ET AD AT EP MD AP MT MP CD ER CT SD OD ST
+ASE Rex BestNextGen server hidden: 15 pairs AD MD AP MP CD SD OD AR CP SP OP MR AL ML CR
+ASE Rex BestNextGen for a female: 7 pairs AD AT AP AR AL AB AN
+ASE Rex BestNextGen for a male: 7 pairs EB AB MB CB SB OB QB
+ASE Rex TopStatsLucky default: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky weighted: 15 pairs ET AT ST MT CT OT ED QT MD AD OD SD CD QD EL
+ASE Rex TopStatsLucky odd and even: 4 pairs AD ET AT ED
+ASE Rex TopStatsLucky limit 2: 2 pairs ED AD
+ASE Rex TopStatsLucky limit 2 for one partner: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky waiting: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky cryopods: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky best of female: 2 pairs ET AT
+ASE Rex TopStatsLucky level limit: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky mutation levels: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky ignore sex: 6 pairs TE TD DE TA EA DA
+ASE Rex TopStatsLucky same species: 4 pairs ET ED AT AD
+ASE Rex TopStatsLucky server hidden: 1 pairs AD
+ASE Rex TopStatsLucky for a female: 2 pairs AT AD
+ASE Rex TopStatsLucky for a male: 2 pairs EB AB
+ASE Rex TopStatsConservative default: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative weighted: 15 pairs ED ET QD QT EN EP EL ER EB AD AT MD SD MT ST
+ASE Rex TopStatsConservative odd and even: 4 pairs AD ED ET AT
+ASE Rex TopStatsConservative limit 2: 2 pairs ED AD
+ASE Rex TopStatsConservative limit 2 for one partner: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative waiting: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative cryopods: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative best of female: 2 pairs ED AD
+ASE Rex TopStatsConservative level limit: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative mutation levels: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative ignore sex: 6 pairs DE TD TE DA EA TA
+ASE Rex TopStatsConservative same species: 4 pairs ED ET AD AT
+ASE Rex TopStatsConservative server hidden: 1 pairs AD
+ASE Rex TopStatsConservative for a female: 2 pairs AD AT
+ASE Rex TopStatsConservative for a male: 2 pairs EB AB
+ASE Nameless BestNextGen default: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen weighted: 15 pairs LB RB RL NB DB NL BA JB LD LA LJ TB RN TL QB
+ASE Nameless BestNextGen odd and even: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen limit 2: 15 pairs RB DB NB BA RN RD TB JB QB RA ND MB NA DA RJ
+ASE Nameless BestNextGen limit 2 for one partner: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL RN RD TB JB
+ASE Nameless BestNextGen waiting: 15 pairs LB RL RB LD NL DB NB LK LA KB BA LJ TL PL RN
+ASE Nameless BestNextGen cryopods: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen best of female: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen level limit: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen mutation levels: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen ignore sex: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen same species: 15 pairs LB RL RB LD NL DB NB LA BA LJ TL PL RN RD TB
+ASE Nameless BestNextGen server hidden: 15 pairs RL LD LA LJ PL RD ML RA LC DA RJ RP SL JD RM
+ASE Nameless TopStatsLucky default: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky weighted: 15 pairs LB DB RB NB BA JB TB QB PB MB SB CB OB EB LD
+ASE Nameless TopStatsLucky odd and even: 6 pairs LB LD NL DB ND NB
+ASE Nameless TopStatsLucky limit 2: 1 pairs DB
+ASE Nameless TopStatsLucky limit 2 for one partner: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky waiting: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky cryopods: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky best of female: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky level limit: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky mutation levels: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky ignore sex: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky same species: 3 pairs LB LD DB
+ASE Nameless TopStatsLucky server hidden: 1 pairs LD
+ASE Nameless TopStatsConservative default: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative weighted: 15 pairs LB DB CB OB EB LD LC OL DC LE OD ED RB NB BA
+ASE Nameless TopStatsConservative odd and even: 6 pairs LB LD NL DB ND NB
+ASE Nameless TopStatsConservative limit 2: 1 pairs DB
+ASE Nameless TopStatsConservative limit 2 for one partner: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative waiting: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative cryopods: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative best of female: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative level limit: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative mutation levels: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative ignore sex: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative same species: 3 pairs LB LD DB
+ASE Nameless TopStatsConservative server hidden: 1 pairs LD
+ASA Rex BestNextGen default: 15 pairs EP EL EB ER OP ED AP OL OB AL AB ET QP MP OR
+ASA Rex BestNextGen weighted: 15 pairs EB EP EL OB ED AB ER OP MB OL QB CB AP OD ET
+ASA Rex BestNextGen odd and even: 15 pairs EP EL EB ER OP ED AP OL OB AL AB ET QP MP OR
+ASA Rex BestNextGen limit 2: 15 pairs EP EB ET QP MP CP QB MB CB SP SB QT MT CT ST
+ASA Rex BestNextGen limit 2 for one partner: 15 pairs EP EL EB ER OP ED AP OB AB ET QP MP CP QL EN
+ASA Rex BestNextGen waiting: 15 pairs EP EL EB EJ ER OP ED AP KP OL OB KL AL AB KB
+ASA Rex BestNextGen cryopods: 15 pairs EP EL EB ER OP ED AP OL OB AL AB ET QP MP EF
+ASA Rex BestNextGen best of female: 7 pairs EP OP AP QP MP CP SP
+ASA Rex BestNextGen level limit: 15 pairs EP EL EB ER OP ED AP OL OB AL AB ET QP MP OR
+ASA Rex BestNextGen mutation levels: 15 pairs EP EB EL OP ER OB ED OL AP OR AB AL CP QP OD
+ASA Rex BestNextGen ignore sex: 15 pairs PE PL PB LE BE LB RP RE PD PO RL DE OE RB PA
+ASA Rex BestNextGen same species: 15 pairs EP EL EB ER OP ED AP OL OB AL AB ET QP MP OR
+ASA Rex BestNextGen server hidden: 15 pairs OP AP OL AL MP OR CP ML AR OD CL AD SP SL MR
+ASA Rex BestNextGen for a female: 7 pairs AP AL AB AR AD AT AN
+ASA Rex BestNextGen for a male: 7 pairs EB OB AB QB MB CB SB
+ASA Rex TopStatsLucky default: 15 pairs EP EL EB OP AP QP CP MP SP ER ED ET EN OL OB
+ASA Rex TopStatsLucky weighted: 15 pairs EB EP OB EL AB MB QB CB ER SB ED OP ET AP CP
+ASA Rex TopStatsLucky odd and even: 15 pairs EP ER EL EB OP AP ED QP CP ET MP EN SP OD OR
+ASA Rex TopStatsLucky limit 2: 15 pairs EP EB QP CP MP SP ET MB QB CB SB QT MT CT ST
+ASA Rex TopStatsLucky limit 2 for one partner: 15 pairs EP EL EB OP AP QP CP MP SP ER ED ET EN OB AB
+ASA Rex TopStatsLucky waiting: 15 pairs EP EL EB OP KP AP QP CP MP SP EJ ER ED ET EN
+ASA Rex TopStatsLucky cryopods: 15 pairs EP EL EB OP AP QP CP MP SP ER ED ET EF EN OL
+ASA Rex TopStatsLucky best of female: 7 pairs EP OP AP QP CP MP SP
+ASA Rex TopStatsLucky level limit: 15 pairs EP EL EB OP AP QP CP MP SP ER ED ET EN OL OB
+ASA Rex TopStatsLucky mutation levels: 15 pairs EP OP EB EL AP QP CP MP SP ER ED ET EN OL OB
+ASA Rex TopStatsLucky ignore sex: 15 pairs PE PB PL LE BE RP PD PO PA TP PQ PC PN PM PS
+ASA Rex TopStatsLucky same species: 15 pairs EP EL EB OP AP QP CP MP SP ER ED ET EN OL OB
+ASA Rex TopStatsLucky server hidden: 15 pairs OP AP CP MP SP OL AL ML CL SL OR AR OD AD MR
+ASA Rex TopStatsLucky for a female: 7 pairs AP AL AB AR AD AT AN
+ASA Rex TopStatsLucky for a male: 7 pairs EB OB AB MB QB CB SB
+ASA Rex TopStatsConservative default: 15 pairs EP EL EB ER ED ET EN OP AP QP MP CP SP OL OB
+ASA Rex TopStatsConservative weighted: 15 pairs EP SP EB EL EN SB SL ED ER ET OP AP MP QP CP
+ASA Rex TopStatsConservative odd and even: 15 pairs EP ER EL EB ED ET EN OP AP QP MP CP SP OR AR
+ASA Rex TopStatsConservative limit 2: 15 pairs EP EB ET QP MP CP SP QB MB CB SB QT MT CT ST
+ASA Rex TopStatsConservative limit 2 for one partner: 15 pairs EP EL EB ER ED ET EN OP AP QP MP CP SP OB AB
+ASA Rex TopStatsConservative waiting: 15 pairs EP EL EB EJ ER ED ET EN OP AP KP QP MP CP SP
+ASA Rex TopStatsConservative cryopods: 15 pairs EP EL EB ER ED ET EF EN OP AP QP MP CP SP OL
+ASA Rex TopStatsConservative best of female: 7 pairs EP OP AP QP MP CP SP
+ASA Rex TopStatsConservative level limit: 15 pairs EP EL EB ER ED ET EN OP AP QP MP CP SP OL OB
+ASA Rex TopStatsConservative mutation levels: 15 pairs EP EB EL ER ED ET EN OP AP CP QP MP SP OB OL
+ASA Rex TopStatsConservative ignore sex: 15 pairs PE PB LE BE LB PL RP PD PO PA TP PQ PM PC PN
+ASA Rex TopStatsConservative same species: 15 pairs EP EL EB ER ED ET EN OP AP QP MP CP SP OL OB
+ASA Rex TopStatsConservative server hidden: 15 pairs OP AP MP CP SP OL AL ML CL SL OR AR OD AD MR
+ASA Rex TopStatsConservative for a female: 7 pairs AP AL AB AR AD AT AN
+ASA Rex TopStatsConservative for a male: 7 pairs EB OB AB QB MB CB SB
+ASA Cat Ghost BestNextGen default: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen weighted: 15 pairs SQ QE QC QL SE QP QN SC EC QM SL LE RQ SN SP
+ASA Cat Ghost BestNextGen odd and even: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen limit 2: 15 pairs SC PC EC LC MC CB SP SL SE SM RC JC SB PL PE
+ASA Cat Ghost BestNextGen limit 2 for one partner: 15 pairs QC NC SQ SN QP QE QL QM PN SC NE QB NL NM PC
+ASA Cat Ghost BestNextGen waiting: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen cryopods: 15 pairs QF QN NF QC NC FC SQ SN QP SF QE QL QM PF PN
+ASA Cat Ghost BestNextGen best of female: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen level limit: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen mutation levels: 15 pairs QN NC QC SN NL NM SQ PN NE SC QL NB QM LC QP
+ASA Cat Ghost BestNextGen ignore sex: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen same species: 15 pairs QN QC NC SQ SN QP QE QL QM PN SC NE QB NL NM
+ASA Cat Ghost BestNextGen server hidden: 15 pairs SC PC LC MC SP SL SM RC JC PL OC PM ML DC SJ
+ASA Cat Ghost TopStatsLucky default: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QD QA
+ASA Cat Ghost TopStatsLucky weighted: 15 pairs QE QC EC SE PE ME QN NE RE OE LE QL SQ EB QB
+ASA Cat Ghost TopStatsLucky odd and even: 15 pairs QN QE QC QL SQ QP NE QB QM QJ PN RQ QO QD QA
+ASA Cat Ghost TopStatsLucky limit 2: 15 pairs EC SE PE ME RE OE LE SC LC EB PC JE MC CB RC
+ASA Cat Ghost TopStatsLucky limit 2 for one partner: 15 pairs QC QE QL SQ NC QP NE QB QM QJ RQ QO PN NM NB
+ASA Cat Ghost TopStatsLucky waiting: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QK QD
+ASA Cat Ghost TopStatsLucky cryopods: 15 pairs QF NF QN QE NE FE QC NC QL FC SQ QP PN NM NB
+ASA Cat Ghost TopStatsLucky best of female: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QD QA
+ASA Cat Ghost TopStatsLucky level limit: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QD QA
+ASA Cat Ghost TopStatsLucky mutation levels: 15 pairs QN QC QE NC NE QL SQ QP QM QJ QB RQ QO QD QA
+ASA Cat Ghost TopStatsLucky ignore sex: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QD QA
+ASA Cat Ghost TopStatsLucky same species: 15 pairs QN QC QE QL SQ NC QP NE QB QM QJ RQ QO QD QA
+ASA Cat Ghost TopStatsLucky server hidden: 15 pairs SC LC PC MC RC JC DC OC CA SP SL SM PL PM ML
+ASA Cat Ghost TopStatsConservative default: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative weighted: 15 pairs QE QC TQ EC TE TC SQ QL QP QN QM RQ QO QB QJ
+ASA Cat Ghost TopStatsConservative odd and even: 15 pairs QN QE PN NE PE QC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative limit 2: 15 pairs EC SC PC LC MC CB SE RC JC PE LE OC ME EB JE
+ASA Cat Ghost TopStatsConservative limit 2 for one partner: 15 pairs QC QE NC NE EC SQ QP QL QM QB QJ RQ QO SN PN
+ASA Cat Ghost TopStatsConservative waiting: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative cryopods: 15 pairs QF NF QN QE NE FE QC NC FC SQ SN QP SF QL QM
+ASA Cat Ghost TopStatsConservative best of female: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative level limit: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative mutation levels: 15 pairs QN QC QE NC NE EC SQ QL QM QP QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative ignore sex: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative same species: 15 pairs QN QC QE NC NE EC SQ QP QL QM QB QJ RQ QO QD
+ASA Cat Ghost TopStatsConservative server hidden: 15 pairs SC PC LC MC RC JC OC DC CA SP SL SM PL PM ML
+ASA Drakeling (Autumn) BestNextGen default: 15 pairs AR MR AL ML OR CR AB AN MB MN OL CL ER QR AT
+ASA Drakeling (Autumn) BestNextGen weighted: 15 pairs ML MR AL AR CL CR MN MB OL OR AN AB MT EL ER
+ASA Drakeling (Autumn) BestNextGen odd and even: 15 pairs AR MR AL ML OR CR AB AN MB MN OL CL ER QR AT
+ASA Drakeling (Autumn) BestNextGen limit 2: 15 pairs MR ML OR CR MB OL CL ER MT OB CB EL MP SR OT
+ASA Drakeling (Autumn) BestNextGen limit 2 for one partner: 15 pairs AR MR AL ML OR CR AB MB MN OL CL ER QR AT MT
+ASA Drakeling (Autumn) BestNextGen waiting: 15 pairs AR MR AL ML OR CR AB AN MB MN OL CL AJ MJ ER
+ASA Drakeling (Autumn) BestNextGen cryopods: 15 pairs AR AF MR MF AL ML OF CF OR CR AB AN MB MN OL
+ASA Drakeling (Autumn) BestNextGen best of female: 7 pairs AR MR OR CR ER QR SR
+ASA Drakeling (Autumn) BestNextGen level limit: 15 pairs AR MR AL ML OR CR AB AN MB MN OL CL ER QR AT
+ASA Drakeling (Autumn) BestNextGen mutation levels: 15 pairs AR AL MR ML AB OR CR OL CL AN MB AT AD MN ER
+ASA Drakeling (Autumn) BestNextGen ignore sex: 15 pairs MA RA RM OA CA OM MC LA LM EA RO RC QA ME BA
+ASA Drakeling (Autumn) BestNextGen same species: 15 pairs AR MR OR CR AB AN MB MN ER QR OB CB CN ON SR
+ASA Drakeling (Autumn) BestNextGen server hidden: 15 pairs AR MR AL ML OR CR OL CL AD AP MD MP SR CD OD
+ASA Drakeling (Autumn) BestNextGen for a female: 7 pairs AR AL AB AN AT AD AP
+ASA Drakeling (Autumn) BestNextGen for a male: 7 pairs AB MB OB CB EB QB SB
+ASA Drakeling (Autumn) TopStatsLucky default: 15 pairs AR AL AN AB AT AD AP ML MR MB MN MT MP MD OR
+ASA Drakeling (Autumn) TopStatsLucky weighted: 15 pairs ML MR MB MN MD AR AL MT AN MP AB AD AT AP CL
+ASA Drakeling (Autumn) TopStatsLucky odd and even: 15 pairs AL AR AN AB AT AD AP OL OR MR ML MB MP MN OB
+ASA Drakeling (Autumn) TopStatsLucky limit 2: 15 pairs ML MR MB MT MP OR OL OB OT OP CR CL ER CB EL
+ASA Drakeling (Autumn) TopStatsLucky limit 2 for one partner: 15 pairs AR AL AB AT AP ML MR MB MN MT MP MD OR OL OB
+ASA Drakeling (Autumn) TopStatsLucky waiting: 15 pairs AR AL AN AB AJ AT AD AP ML MR MB MN MJ MT MP
+ASA Drakeling (Autumn) TopStatsLucky cryopods: 15 pairs AF AR AL AN AB AT AD AP MF ML MR MB MN MT MP
+ASA Drakeling (Autumn) TopStatsLucky best of female: 7 pairs AR ML OR CR ER QR SR
+ASA Drakeling (Autumn) TopStatsLucky level limit: 15 pairs AR AL AN AB AT AD AP ML MR MB MN MT MP MD OR
+ASA Drakeling (Autumn) TopStatsLucky mutation levels: 15 pairs AR AL AB AN AT AD AP ML MR MB MN MD MP MT OR
+ASA Drakeling (Autumn) TopStatsLucky ignore sex: 15 pairs MA OA RA CA OM LA QA EA NA BA TA DA SA PA LM
+ASA Drakeling (Autumn) TopStatsLucky same species: 15 pairs AR AN AB MR MB MN OR OB ON CR ER QR CB CN SR
+ASA Drakeling (Autumn) TopStatsLucky server hidden: 15 pairs AR AL AD AP ML MR MP MD OR OL OD OP CR CL SR
+ASA Drakeling (Autumn) TopStatsLucky for a female: 7 pairs AR AL AN AB AT AD AP
+ASA Drakeling (Autumn) TopStatsLucky for a male: 7 pairs AB MB OB CB EB QB SB
+ASA Drakeling (Autumn) TopStatsConservative default: 15 pairs AR AL AB AN AT AD AP MR ML MB MN MT MD MP OR
+ASA Drakeling (Autumn) TopStatsConservative weighted: 15 pairs MT MP AT AP ML MR AL AR MN MB AN AB MD AD CT
+ASA Drakeling (Autumn) TopStatsConservative odd and even: 15 pairs AL OL AR AB AN AT AD AP MR ML OR MB MN MT MD
+ASA Drakeling (Autumn) TopStatsConservative limit 2: 15 pairs MR ML MB MT MP OR OL OB OT OP CR CL ER CB EL
+ASA Drakeling (Autumn) TopStatsConservative limit 2 for one partner: 15 pairs AR AL AB AT AP MR ML MB MN MT MD MP OR OL OB
+ASA Drakeling (Autumn) TopStatsConservative waiting: 15 pairs AR AL AB AN AJ AT AD AP MR ML MB MN MJ MT MD
+ASA Drakeling (Autumn) TopStatsConservative cryopods: 15 pairs AR AF AL AB AN AT AD AP MR MF ML MB MN MT MD
+ASA Drakeling (Autumn) TopStatsConservative best of female: 7 pairs AR MR OR CR ER QR SR
+ASA Drakeling (Autumn) TopStatsConservative level limit: 15 pairs AR AL AB AN AT AD AP MR ML MB MN MT MD MP OR
+ASA Drakeling (Autumn) TopStatsConservative mutation levels: 15 pairs AR AL AB AN AT AD AP MR ML MB MN MT MD MP OR
+ASA Drakeling (Autumn) TopStatsConservative ignore sex: 15 pairs MA OA OM RA CA LA EA QA BA NA SA TA DA PA RM
+ASA Drakeling (Autumn) TopStatsConservative same species: 15 pairs AR AB AN MR MB MN OR OB ON CR ER QR CB CN SR
+ASA Drakeling (Autumn) TopStatsConservative server hidden: 15 pairs AR AL AD AP MR ML MD MP OR OL OD OP CR CL SR
+ASA Drakeling (Autumn) TopStatsConservative for a female: 7 pairs AR AL AB AN AT AD AP
+ASA Drakeling (Autumn) TopStatsConservative for a male: 7 pairs AB MB OB CB EB QB SB

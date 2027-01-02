@@ -1,0 +1,42 @@
+ASE mother: exists False valid True Bred te 1 imprinting 1 levels 40.0.0 30.0.0 195.0.0 20.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE mother saved: 000003f3-000b-0000-0000-000000000000 'Mother' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,30,195,20,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 0 parents 00000000-0000-0000-0000-000000000000 00000000-0000-0000-0000-000000000000 flags Available, Female
+ASE father: exists False valid True Bred te 1 imprinting 1 levels 30.0.0 41.0.0 179.0.0 27.0.0 20.0.0 0.0.0 0.0.0 28.0.0 33.0.0 0.0.0 0.0.0 0.0.0
+ASE father saved: 000003f4-000c-0000-0000-000000000000 'Father' 'Test Player' 'Test Tribe' Male bred True tamed True te 1 imprinting 1 wild 30,41,179,27,20,0,0,28,33,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 0 parents 00000000-0000-0000-0000-000000000000 00000000-0000-0000-0000-000000000000 flags Available, Male
+ASE offspring without mutation: exists False valid True Bred te 1 imprinting 1 levels 40.0.0 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE offspring with mutation: exists False valid True Bred te 1 imprinting 1 levels 40.0.0 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE offspring saved: 000003f6-000e-0000-0000-000000000000 'Offspring' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,213,27,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASE imported again: exists True valid True Bred te 1 imprinting 1 levels 40.0.10 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE imported again saved: 000003f6-000e-0000-0000-000000000000 'Offspring' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,213,27,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASE imported again without parents: exists True valid True Bred te 1 imprinting 1 levels 40.0.10 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE imported again without parents saved: 000003f6-000e-0000-0000-000000000000 'Renamed' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,213,27,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASE library: 3 creatures: Mother, Father, Renamed
+ASE unknown parents: exists False valid True Bred te 1 imprinting 1 levels 40.0.10 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASE unknown parents saved: 000003f7-000f-0000-0000-000000000000 'Orphan' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,213,27,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 1 parents 000003fd-0015-0000-0000-000000000000 000003fe-0016-0000-0000-000000000000 flags Available, Female
+ASE library: 6 creatures, placeholders 2
+ASE claimed wild baby: exists False valid True Tamed te 0.879358097 imprinting 0 levels 22.0.4 20.0.0?3 160.0.0 24.0.0 18.0.0 0.0.0 0.0.0 22.0.0?2 20.0.5?37 34.0.0 0.0.0 0.0.0
+ASE troodonism wild: exists False valid True Wild te -1 imprinting 0 levels 7.0.0 6.0.0 39.0.0 6.0.0 6.0.0 0.0.0 0.0.0 3.0.0 6.0.0 5.0.0 0.0.0 0.0.0
+ASE troodonism uncryo: exists False valid True Tamed te 1.00035148 imprinting 0 levels 12.0.2 7.0.0?2 54.0.0 10.0.0 8.0.0 0.0.0 0.0.0 4.0.9?3 5.0.6?59 8.0.0 0.0.0 0.0.0
+ASE mutagen known: exists False valid True Tamed te 0.503599381 imprinting 0 levels 19.0.0 20.0.1?2 134.0.0 18.0.0 18.0.0 0.0.0 0.0.0 19.0.1 19.0.2?13 21.0.0 0.0.0 0.0.0
+ASE mutagen unknown: exists False valid True Tamed te 0.503599381 imprinting 0 levels 19.0.0 20.0.1?2 134.0.0 18.0.0 18.0.0 0.0.0 0.0.0 19.0.1 19.0.2?13 21.0.0 0.0.0 0.0.0
+ASE impossible value: exists False valid False Tamed te -9 imprinting 0 levels -1.0.0 21.0.0 184.0.0 26.0.0 22.0.0 0.0.0 0.0.0 26.0.7?2 26.0.10?27 -1.0.0 0.0.0 0.0.0
+ASA mother: exists False valid True Bred te 1 imprinting 1 levels 40.0.0 30.0.0 195.0.0 20.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA mother saved: 000003f3-000b-0000-0000-000000000000 'Mother' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,30,195,20,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 0 parents 00000000-0000-0000-0000-000000000000 00000000-0000-0000-0000-000000000000 flags Available, Female
+ASA father: exists False valid True Bred te 1 imprinting 1 levels 30.0.0 41.0.0 179.0.0 27.0.0 20.0.0 0.0.0 0.0.0 28.0.0 33.0.0 0.0.0 0.0.0 0.0.0
+ASA father saved: 000003f4-000c-0000-0000-000000000000 'Father' 'Test Player' 'Test Tribe' Male bred True tamed True te 1 imprinting 1 wild 30,41,179,27,20,0,0,28,33,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 0 parents 00000000-0000-0000-0000-000000000000 00000000-0000-0000-0000-000000000000 flags Available, Male
+ASA offspring without mutation: exists False valid True Bred te 1 imprinting 1 levels 40.0.0 41.0.0 213.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA offspring with mutation: exists False valid True Bred te 1 imprinting 1 levels 40.2.0 41.0.0 215.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA offspring saved: 000003f6-000e-0000-0000-000000000000 'Offspring' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,215,27,25,0,0,35,45,0,0,0 mut 2,0,0,0,0,0,0,0,0,0,0,0 dom 0,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASA imported again: exists True valid True Bred te 1 imprinting 1 levels 40.2.10 41.0.0 215.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA imported again saved: 000003f6-000e-0000-0000-000000000000 'Offspring' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,215,27,25,0,0,35,45,0,0,0 mut 2,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASA imported again without parents: exists True valid True Bred te 1 imprinting 1 levels 40.2.10 41.0.0 215.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA imported again without parents saved: 000003f6-000e-0000-0000-000000000000 'Renamed' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 40,41,215,27,25,0,0,35,45,0,0,0 mut 2,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 1/0 generation 1 parents Mother Father flags Available, Mutated, Female
+ASA library: 3 creatures: Mother, Father, Renamed
+ASA unknown parents: exists False valid True Bred te 1 imprinting 1 levels 42.0.10 41.0.0 215.0.0 27.0.0 25.0.0 0.0.0 0.0.0 35.0.0 45.0.0 0.0.0 0.0.0 0.0.0
+ASA unknown parents saved: 000003f7-000f-0000-0000-000000000000 'Orphan' 'Test Player' 'Test Tribe' Female bred True tamed True te 1 imprinting 1 wild 42,41,215,27,25,0,0,35,45,0,0,0 mut 0,0,0,0,0,0,0,0,0,0,0,0 dom 10,0,0,0,0,0,0,0,0,0,0,0 mutations 0/0 generation 1 parents 000003fd-0015-0000-0000-000000000000 000003fe-0016-0000-0000-000000000000 flags Available, Female
+ASA library: 6 creatures, placeholders 2
+ASA claimed wild baby: exists False valid True Tamed te 0.576999133 imprinting 0 levels 27.0.4 28.0.0 160.0.0 23.0.0 28.0.0 0.0.0 0.0.0 20.0.0 34.0.5?4 0.0.0 0.0.0 0.0.0
+ASA troodonism wild: exists False valid True Wild te -1 imprinting 0 levels 9.0.0 4.0.0 39.0.0 9.0.0 8.0.0 0.0.0 0.0.0 3.0.0 6.0.0 0.0.0 0.0.0 0.0.0
+ASA troodonism uncryo: exists False valid True Tamed te 0.760000947 imprinting 0 levels 10.0.2 5.0.0?2 54.0.0 13.0.0 10.0.0 0.0.0 0.0.0 5.0.9 11.0.6?29 0.0.0 0.0.0 0.0.0
+ASA mutagen known: exists False valid True Tamed te 0.557999011 imprinting 0 levels 28.0.0 25.0.0 134.0.0 24.0.0 13.0.0 0.0.0 0.0.0 24.0.1 20.0.3?3 0.0.0 0.0.0 0.0.0
+ASA mutagen unknown: exists False valid True Tamed te 0.557999011 imprinting 0 levels 28.0.0 25.0.0 134.0.0 24.0.0 13.0.0 0.0.0 0.0.0 24.0.1 20.0.3?3 0.0.0 0.0.0 0.0.0
+ASA impossible value: exists False valid False Tamed te -9 imprinting 0 levels -1.0.0 30.0.2?5 184.0.0 35.0.0 30.0.0 0.0.0 0.0.0 24.0.7?2 31.0.0?42 0.0.0 0.0.0 0.0.0

@@ -1,0 +1,101 @@
+@page "/adicionar/salvar"
+
+@if (Flow.Draft is not { } d || !Flow.IsReadable)
+{
+    <NoCreature />
+    return;
+}
+<PageHead Title="@(d.Existing != null ? L["Atualizar na biblioteca"] : L["Salvar na biblioteca"])" Lead="@L["Só o nome é obrigatório."]" />
+<FlowLayout Step="3">
+    <Aside>
+        <Summary>
+            <div class="stack-sm">
+                <button type="submit" form="f-salvar" class="btn btn-primary btn-lg btn-full">@(d.Existing != null ? L["Atualizar criatura"] : L["Salvar criatura"])</button>
+                <a class="btn btn-outline btn-full" href="adicionar/resultado">@L["Voltar"]</a>
+            </div>
+            <Budget Draft="d" />
+        </Summary>
+    </Aside>
+    <ChildContent>
+        <ErrorForm Id="f-salvar" Class="fields-wide" Submit="SaveAsync">
+            <div class="stack-sm">
+                <TextField Id="name" Label="@L["Nome"]" Hint="@L["Obrigatório. Como a criatura aparece na sua biblioteca."]" @bind-Value="d.Name" />
+                @if (!string.IsNullOrWhiteSpace(Names.Pattern(0)))
+                {
+                    <button type="button" class="btn btn-outline" @onclick="SuggestName"><Icon Name="wand-sparkles" />@L["Usar meu padrão de nome"]</button>
+                }
+            </div>
+            @if (!d.Species.NoGender)
+            {
+                <SelectField Id="sex" Label="@L["Sexo"]" Hint="@L["Necessário para sugerir pares."]" Options="Sexes" @bind-Value="d.Sex" />
+            }
+            <TextField Id="owner" Label="@L["Dono"]" Hint="@L["Opcional. Útil quando a tribo divide a biblioteca."]" @bind-Value="d.Owner" List="owner-list" />
+            @if (d.Origin == CreatureOrigin.Bred)
+            {
+                <SelectField Id="mother" Label="@L["Mãe"]" Hint="@L["Opcional. Ajuda a reconhecer mutações."]" Options="Parents(Sex.Female, d.MotherName)" @bind-Value="d.Mother" />
+                <SelectField Id="father" Label="@L["Pai"]" Hint="@L["Opcional. Ajuda a reconhecer mutações."]" Options="Parents(Sex.Male, d.FatherName)" @bind-Value="d.Father" />
+            }
+            <details class="full">
+                <summary>@L["Mais detalhes"]</summary>
+                <div class="fields-wide">
+                    <TextField Id="tribe" Label="@L["Tribo"]" Hint="@L["Opcional."]" @bind-Value="d.Tribe" List="tribe-list" />
+                    <TextField Id="server" Label="@L["Servidor"]" Hint="@L["Opcional. Útil se você joga em mais de um."]" @bind-Value="d.Server" List="server-list" />
+                    <SelectField Id="status" Label="@L["Situação"]" Hint="@L["Só criaturas disponíveis entram nas sugestões de pares."]" Options="Statuses" @bind-Value="d.Status" />
+                    <TextField Id="tags" Label="@L["Etiquetas"]" Hint="@L["Separe com vírgulas."]" Value="@string.Join(", ", d.Tags ?? new())" ValueChanged="v => d.Tags = CreatureEdit.ParseTags(v)" />
+                    @if (d.Origin == CreatureOrigin.Bred)
+                    {
+                        <NumberField Id="mut-m" Label="@L["Mutações do lado da mãe"]" Max="100000" Value="d.MutationsMaternal" ValueChanged="v => d.MutationsMaternal = (int)v" />
+                        <NumberField Id="mut-f" Label="@L["Mutações do lado do pai"]" Max="100000" Value="d.MutationsPaternal" ValueChanged="v => d.MutationsPaternal = (int)v" />
+                    }
+                    <TextField Id="notes" Class="full" Label="@L["Anotações"]" Hint="@L["Texto livre, só para você."]" Rows="3" @bind-Value="d.Note" />
+                </div>
+            </details>
+            <NameLists />
+        </ErrorForm>
+    </ChildContent>
+</FlowLayout>
+
+@code {
+    [Inject] private AddFlow Flow { get; set; }
+    [Inject] private NameSuggestionService Names { get; set; }
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private ExportedFiles Files { get; set; }
+
+    private Option<Sex>[] Sexes => [new(Sex.Unknown, L["Não sei"]), new(Sex.Female, L["Fêmea"]), new(Sex.Male, L["Macho"])];
+
+    private Option<CreatureStatus>[] Statuses => CreatureEdit.StatusOptions(Display);
+
+    /// <summary>
+    /// Creatures of the species with this sex. The first option keeps the name of a parent that is not in the library.
+    /// </summary>
+    private Option<Creature>[] Parents(Sex sex, string unknownName) => CreatureEdit.ParentOptions(L, Library, Flow.Draft.Species, sex, Flow.Draft.Existing)
+        .Select((o, i) => i == 0 && !string.IsNullOrEmpty(unknownName) ? new Option<Creature>(null, L["{0} (fora da biblioteca)", unknownName]) : o).ToArray();
+
+    private void SuggestName()
+    {
+        if (Names.Suggest(Flow.Draft, 0) is { } name) Flow.Draft.Name = name;
+        else Toaster.ShowError(L["O padrão não gerou um nome"], L["Confira o padrão em Configurações, Nomes."]);
+    }
+
+    private Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Flow.Draft.Name))
+            return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("name", L["Informe o nome"])]);
+
+        var draft = Flow.Draft;
+        var creature = Flow.Save();
+        View.Select(creature.guid);
+        if (!Files.Handle(draft.FilePath)) Toaster.ShowError(L["O arquivo exportado não foi movido"], L["Verifique se o arquivo está aberto em outro programa."]);
+        if (draft.Existing != null) Toaster.Show(L["{0} foi atualizada", creature.name]);
+        else
+            Toaster.ShowUndo(L["{0} foi salva", creature.name], L["Desfazer: salvar {0}", creature.name], () =>
+            {
+                Library.Remove([creature]);
+                Flow.Return(draft);
+                State.Go("/adicionar/salvar");
+                return Task.CompletedTask;
+            });
+        State.Go("/biblioteca");
+        return Task.FromResult<IReadOnlyList<FieldError>>([]);
+    }
+}

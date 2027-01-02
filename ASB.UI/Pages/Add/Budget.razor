@@ -1,0 +1,31 @@
+@{
+    var levels = Draft.Levels.Where((_, s) => s != Stats.Torpidity).ToArray();
+    var wild = levels.Sum(l => Math.Max(0, l.Wild) + l.Mutated);
+    var dom = levels.Sum(l => l.Dom);
+    var missing = Math.Max(0, Draft.Level - 1 - wild - dom);
+}
+<div class="divider"></div>
+<div>
+    <h3 class="strong">@L["Níveis explicados"]</h3>
+    <ul class="facts">
+        <Fact Label="@L["Total"]">@L["{0} de {1}", Draft.Level - missing, Draft.Level]</Fact>
+        <Fact Label="@L["Herdáveis"]">@wild</Fact>
+        <Fact Label="@L["Domados"]">@dom</Fact>
+        @if (missing > 0)
+        {
+            <Fact Label="@L["Em stats sem efeito"]">@missing</Fact>
+        }
+        @if (Draft.Origin == CreatureOrigin.Tamed && Draft.TamingEffectiveness >= 0)
+        {
+            <Fact Label="@L["Eficácia"]">@Display.Number(Draft.TamingEffectiveness * 100)%</Fact>
+        }
+        @if (Draft.Origin == CreatureOrigin.Bred)
+        {
+            <Fact Label="@L["Imprinting"]">@Display.Number(Draft.Imprinting * 100)%</Fact>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CreatureDraft Draft { get; set; }
+}

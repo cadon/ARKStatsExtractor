@@ -1,0 +1,169 @@
+@{
+    var incubations = Tracking.Incubations.ToArray();
+}
+<div class="card">
+    <div class="card-line row row-between">
+        <h2 class="subtitle">@L["Ovos e gestações"]</h2>
+        <a class="btn btn-outline" href="breeding"><Icon Name="heart-handshake" />@L["Escolher um par"]</a>
+    </div>
+    @if (incubations.Length == 0)
+    {
+        <div class="empty"><p>@L["Escolha um par em Breeding e use “Acasalaram” para acompanhar aqui."]</p></div>
+    }
+    else
+    {
+        <Clock>
+            <ul class="items">
+                @foreach (var i in incubations)
+                {
+                    var remaining = TrackingService.Remaining(i);
+                    var times = i.Mother?.Species == null ? null : Raising.TimesOf(i.Mother.Species);
+                    <li @key="i">
+                        <div class="grow stack-sm">
+                            <p><strong class="any">@L["{0} e {1}", i.Mother?.name ?? "?", i.Father?.name ?? "?"]</strong> <span class="muted">@(i.Mother?.Species == null ? null : Display.Species(i.Mother.Species))</span></p>
+                            @if (times != null)
+                            {
+                                <Progress Label="@L["Progresso"]" Value="1 - remaining / times.Incubation" />
+                            }
+                            <p class="muted">@(remaining <= TimeSpan.Zero ? L["Já pode nascer"] : i.timerIsRunning ? L["Nasce em {0} ({1})", Display.Countdown(remaining), Display.Date(DateTime.Now + remaining)] : L["Pausado, faltam {0}", Display.Duration(remaining)])</p>
+                        </div>
+                        <div class="row row-tight">
+                            @if (remaining <= TimeSpan.Zero)
+                            {
+                                <button type="button" class="btn btn-primary" @onclick="() => AddBabyAsync(i)"><Icon Name="plus" />@L["Adicionar filhote"]</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline" @onclick="() => Tracking.Toggle(i)"><Icon Name="@(i.timerIsRunning ? "pause" : "play")" />@(i.timerIsRunning ? L["Pausar"] : L["Continuar"])</button>
+                            }
+                            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Remover o ovo de {0} e {1}", i.Mother?.name, i.Father?.name]" @onclick="() => Remove(i)"><Icon Name="trash-2" /></button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </Clock>
+    }
+</div>
+<div class="card">
+    <div class="card-line row row-between">
+        <h2 class="subtitle">@L["Crescendo"]</h2>
+        <button type="button" class="btn btn-outline" @onclick="() => Edit(null)"><Icon Name="plus" />@L["Acompanhar um filhote"]</button>
+    </div>
+    <Clock>
+        @{ var growing = Tracking.Growing.ToArray(); }
+        @if (growing.Length == 0)
+        {
+            <div class="empty"><p>@L["Filhotes importados do jogo aparecem aqui sozinhos até virarem adultos."]</p></div>
+        }
+        else
+        {
+            <ul class="items">
+                @foreach (var c in growing)
+                {
+                    var maturation = Raising.MaturationOf(c);
+                    var untilJuvenile = Raising.UntilJuvenile(c);
+                    <li @key="c.guid">
+                        <div class="grow stack-sm">
+                            <p><a class="link strong any" href="@($"biblioteca/criatura/{c.guid}")">@c.name</a> <span class="muted">@Display.Species(c.Species), @Phase(maturation)</span></p>
+                            <Progress Label="@L["Crescimento de {0}", c.name]" Value="maturation" />
+                            <p class="muted">
+                                @Display.GrowthPercent(maturation), @(c.growingPaused ? L["pausado, faltam {0}", Display.Duration(Raising.Remaining(c))] : L["adulto em {0} ({1})", Display.Countdown(Raising.Remaining(c)), Display.Date(c.growingUntil!.Value)])@if (untilJuvenile > TimeSpan.Zero) { <text>. @L["Come sozinho do cocho em {0}.", Display.Countdown(untilJuvenile)]</text> }
+                            </p>
+                        </div>
+                        <div class="row row-tight">
+                            <button type="button" class="btn btn-outline" @onclick="() => Edit(c)"><Icon Name="pencil" />@L["Ajustar"]</button>
+                            <button type="button" class="btn btn-outline" @onclick="() => Tracking.PauseGrowing(c, !c.growingPaused)"><Icon Name="@(c.growingPaused ? "play" : "pause")" />@(c.growingPaused ? L["Continuar"] : L["Pausar"])</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </Clock>
+</div>
+<RaisingCalculator />
+@if (_editing)
+{
+    <Dialog Id="growth" Title="@L["Crescimento do filhote"]" OnClose="() => _editing = false" ReturnFocus="main h1">
+        <ChildContent>
+            <ErrorForm Id="f-growth" Class="stack-md" Submit="SaveAsync">
+                @if (_edited == null)
+                {
+                    <SelectField Id="g-species" Label="@L["Espécie"]" Options="SpeciesOptions" @bind-Value="_species" @bind-Value:after="ChooseFirst" />
+                    <SelectField Id="g-creature" Label="@L["Criatura"]" Options="CreatureOptions" @bind-Value="_chosen" />
+                }
+                else
+                {
+                    <p>@_edited.name</p>
+                }
+                <TextField Id="g-percent" Label="@L["Crescimento agora (%)"]" Hint="@L["Como aparece no jogo, de 0 a 100. Use 100 se já é adulto."]" IsNumber="true" @bind-Value="_percent" />
+            </ErrorForm>
+        </ChildContent>
+        <Actions>
+            <button type="button" class="btn btn-outline" @onclick="() => _editing = false">@L["Cancelar"]</button>
+            <button type="submit" form="f-growth" class="btn btn-primary">@L["Salvar"]</button>
+        </Actions>
+    </Dialog>
+}
+
+@code {
+    private bool _editing;
+    private Creature _edited;
+    private Creature _chosen;
+    private Species _species;
+    private string _percent;
+
+    [Inject] private TrackingService Tracking { get; set; }
+    [Inject] private RaisingService Raising { get; set; }
+    [Inject] private AddFlow Flow { get; set; }
+
+    private string Phase(double maturation) => RaisingService.PhaseOf(maturation) switch
+    {
+        GrowthPhase.Baby => L["bebê"],
+        GrowthPhase.Juvenile => L["juvenil"],
+        GrowthPhase.Adolescent => L["adolescente"],
+        _ => L["adulto"]
+    };
+
+    private Option<Species>[] SpeciesOptions => Library.Creatures.Select(c => c.Species).Distinct().Where(s => s.breeding != null).OrderBy(Display.Species).Select(s => new Option<Species>(s, Display.Species(s))).ToArray();
+
+    private Option<Creature>[] CreatureOptions => Library.Creatures.Where(c => c.Species == _species).OrderByDescending(c => c.addedToLibrary).Select(c => new Option<Creature>(c, L["{0} (nível {1})", c.name, c.Level])).ToArray();
+
+    private void Edit(Creature creature)
+    {
+        _edited = creature;
+        _percent = creature == null ? "0" : Display.Number(Raising.MaturationOf(creature) * 100);
+        _species = SpeciesOptions.FirstOrDefault()?.Value;
+        ChooseFirst();
+        _editing = true;
+    }
+
+    private void ChooseFirst() => _chosen = CreatureOptions.FirstOrDefault()?.Value;
+
+    private Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        var creature = _edited ?? _chosen;
+        if (creature == null) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("g-creature", L["Escolha uma criatura"])]);
+        if (!Display.TryParse(_percent, out var percent) || percent is < 0 or > 100) return Task.FromResult<IReadOnlyList<FieldError>>([new FieldError("g-percent", L["Informe um número de 0 a 100"])]);
+        Tracking.SetMaturation(creature, percent / 100);
+        _editing = false;
+        Toaster.Show(L["Crescimento de {0} atualizado", creature.name]);
+        return Task.FromResult<IReadOnlyList<FieldError>>([]);
+    }
+
+    private void Remove(IncubationTimerEntry entry)
+    {
+        Tracking.Remove(entry);
+        Toaster.ShowUndo(L["Ovo removido"], L["Desfazer: remover o ovo"], () => { Tracking.Restore(entry); return Task.CompletedTask; });
+    }
+
+    private Task AddBabyAsync(IncubationTimerEntry entry) => State.GuardAsync(() =>
+    {
+        Flow.Discard();
+        Flow.Form.Species = entry.Mother?.Species == null ? string.Empty : Display.Species(entry.Mother.Species);
+        Flow.Form.Origin = CreatureOrigin.Bred;
+        Flow.Form.Imprinting = "0";
+        Tracking.Remove(entry);
+        State.Go("/adicionar/dados");
+        return Task.CompletedTask;
+    });
+}

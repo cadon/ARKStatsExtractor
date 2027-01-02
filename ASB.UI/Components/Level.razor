@@ -1,0 +1,29 @@
+@* The number is the information, the background only makes high levels easier to find. *@
+<span class="heat" data-best="@(IsRecord ? "" : null)" style="@Background">@if (IsRecord) { <Icon Name="star" /> }<SplitLevel Wild="@(Value < 0 ? -1 : Value - Mutated)" Mutated="Mutated" />@if (IsRecord) { <span class="sr-only"> (@L["recorde"])</span> }</span>
+
+@code {
+    /// <summary>Wild and mutation levels.</summary>
+    [Parameter] public int Value { get; set; }
+    /// <summary>The part of the value that is from mutations.</summary>
+    [Parameter] public int Mutated { get; set; }
+    /// <summary>Uses the colors of mutated levels, also if it is not known how many are mutated.</summary>
+    [Parameter] public bool IsMutated { get; set; }
+    /// <summary>Level with the strongest background.</summary>
+    [Parameter] public int Max { get; set; } = 50;
+    [Parameter] public bool IsRecord { get; set; }
+
+    /// <summary>Null: only high levels are highlighted.</summary>
+    [Parameter] public LevelColors Colors { get; set; }
+
+    private string Background
+    {
+        get
+        {
+            if (Colors == null || Value < 0) return $"--heat:{Heat}%";
+            var (low, high, position) = Colors.Of(Value, IsMutated || Mutated > 0);
+            return $"--heat:34%;--level:color-mix(in oklch, {high} {Math.Round(position * 100)}%, {low})";
+        }
+    }
+
+    private int Heat => (int)Math.Round(34 * Math.Clamp((Value - 0.5 * Max) / (0.4 * Math.Max(1, Max)), 0, 1));
+}

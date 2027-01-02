@@ -1,0 +1,8 @@
+<span class="tag tag-@Tone"><Icon Name="@Icon" />@ChildContent</span>
+
+@code {
+    /// <summary>good, warn, bad, plain or quiet. The icon and the text have the same meaning as the color.</summary>
+    [Parameter] public string Tone { get; set; } = "plain";
+    [Parameter, EditorRequired] public string Icon { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

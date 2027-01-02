@@ -1,0 +1,22 @@
+@implements IDisposable
+@inject LibraryService Library
+@inject Display Display
+
+@* Not announced, the user didn't ask for it. Problems are announced by LibraryProblems. *@
+<p class="row row-tight small muted" title="@Library.FilePath">
+    <Icon Name="@(Library.SaveState switch { SaveState.Failed => "triangle-alert", SaveState.Saved => "check", _ => "refresh-cw" })" /><span class="label">@Text</span>
+</p>
+
+@code {
+    private string Text => Library.SaveState switch
+    {
+        SaveState.Failed => L["Não foi salva"],
+        SaveState.Saved when Library.SavedAt is { } date => L["Salva às {0}", date.ToString("t", L.Culture)],
+        SaveState.Saved => L["Biblioteca salva"],
+        _ => L["Salvando…"]
+    };
+
+    protected override void OnInitialized() => Library.SaveStateChanged += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Library.SaveStateChanged -= Refresh;
+}

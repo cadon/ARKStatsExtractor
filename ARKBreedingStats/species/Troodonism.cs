@@ -64,7 +64,9 @@ namespace ARKBreedingStats.species
                 IncPerMutatedLevel = (troodonismStats.HasFlag(Troodonism.AffectedStats.IncreaseWild) ? speciesAltStats : speciesStats).IncPerMutatedLevel,
                 AddWhenTamed = speciesStats.AddWhenTamed,
                 MultAffinity = speciesStats.MultAffinity,
-                IncPerTamedLevel = speciesStats.IncPerTamedLevel
+                IncPerTamedLevel = speciesStats.IncPerTamedLevel,
+                IncreaseStatAsPercentage = speciesStats.IncreaseStatAsPercentage,
+                ValueCap = speciesStats.ValueCap
             };
         }
     }

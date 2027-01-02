@@ -1,0 +1,277 @@
+@page "/adicionar/tela"
+@using ARKBreedingStats.ocr
+@{
+    var p = Preferences.Current.Screen;
+    var image = Creatures.Image;
+    var reading = Creatures.Reading;
+    var template = image == null ? null : Templates.Find(image.Width, image.Height);
+}
+<PageHead Title="@L["Ler da tela"]" Lead="@L["Abra o inventário da criatura no jogo. Os valores são lidos da imagem, neste computador."]">
+    <a class="btn btn-outline" href="adicionar"><Icon Name="chevron-left" />@L["Adicionar"]</a>
+</PageHead>
+<div class="card card-pad stack">
+    <SpeciesField Id="species" Label="@L["Espécie"]" Hint="@L["Opcional. Ajuda quando a criatura tem outro nome na tela."]" Value="_species" ValueChanged="@((Species s) => _species = s)" />
+    <div class="row">
+        <button type="button" class="btn btn-primary" aria-disabled="@(_busy ? "true" : null)" @onclick="CaptureAsync"><Icon Name="scan-text" />@(_busy ? L["Lendo…"] : L["Ler do jogo"])</button>
+        <button type="button" class="btn btn-outline" @onclick="OpenAsync"><Icon Name="folder-open" />@L["Abrir imagem"]</button>
+        <button type="button" class="btn btn-outline" @onclick="PasteAsync"><Icon Name="clipboard-paste" />@L["Usar imagem copiada"]</button>
+    </div>
+    <div role="status">
+        @if (image != null && template == null)
+        {
+            <AlertBox Tone="warn">
+                @L["Ainda não há um modelo para {0} × {1}. Os prontos são: {2}.", image.Width, image.Height, L.List(Templates.Resolutions.Select(r => $"{r.width} × {r.height}").ToArray())]
+                <span class="block-text">@L["Crie um a partir do mais parecido e confira as posições."]</span>
+            </AlertBox>
+            <button type="button" class="btn btn-outline" @onclick="CreateTemplate"><Icon Name="plus" />@L["Criar modelo"]</button>
+        }
+        else if (reading is { HasCreature: false })
+        {
+            <AlertBox Tone="warn">@L["O inventário de uma criatura não foi encontrado na imagem. Confira abaixo o que foi lido."]</AlertBox>
+        }
+    </div>
+</div>
+@if (template != null && reading != null)
+{
+    <div class="card">
+        <div class="card-line row">
+            <div class="grow">
+                <h2 class="subtitle">@L["O que foi lido"]</h2>
+                <p class="muted">@L["Modelo de {0} × {1}. Mude a posição se o recorte não mostrar o texto certo.", template.resolutionWidth, template.resolutionHeight]</p>
+            </div>
+            @if (reading.HasCreature)
+            {
+                <button type="button" class="btn btn-primary" @onclick="ShowLevelsAsync">@L["Ver níveis"]</button>
+            }
+            @if (Templates.IsChanged(template))
+            {
+                <button type="button" class="btn btn-outline" @onclick="() => Reset(template)"><Icon Name="undo-2" />@L["Voltar ao modelo original"]</button>
+            }
+        </div>
+        <div class="scroll-x card-pad" role="region" aria-label="@L["O que foi lido"]" tabindex="0">
+            <table class="table table-plain">
+                <thead><tr><th scope="col">@L["Campo"]</th><th scope="col">@L["Recorte"]</th><th scope="col">@L["Texto"]</th><th scope="col">@L["Posição: X, Y, largura, altura"]</th></tr></thead>
+                <tbody>
+                    @foreach (var label in Enum.GetValues<OcrTemplate.OcrLabels>())
+                    {
+                        var i = (int)label;
+                        var name = NameOf(label);
+                        var area = template.UsedLabelRectangles[i];
+                        <tr @key="label">
+                            <th scope="row">@name</th>
+                            <td>@if (image.Crop(area) is { } part) { <img class="scan" src="@part.ToDataUrl()" width="@part.Width" height="@part.Height" alt="@L["Recorte de {0}", name]" /> }</td>
+                            <td translate="no" class="num">@(reading.Texts.FirstOrDefault(t => t.Label == label)?.Text is { Length: > 0 } text ? text : "–")</td>
+                            <td>
+                                <div class="row row-tight">
+                                    <LevelInput Label="@L["{0}, X", name]" Max="20000" Value="area.X" ValueChanged="v => Move(template, i, area with { X = v })" />
+                                    <LevelInput Label="@L["{0}, Y", name]" Max="20000" Value="area.Y" ValueChanged="v => Move(template, i, area with { Y = v })" />
+                                    <LevelInput Label="@L["{0}, largura", name]" Max="20000" Value="area.Width" ValueChanged="v => Move(template, i, area with { Width = v })" />
+                                    <LevelInput Label="@L["{0}, altura", name]" Max="20000" Value="area.Height" ValueChanged="v => Move(template, i, area with { Height = v })" />
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @if (reading.Unknown.Count > 0)
+    {
+        <div class="card card-pad stack">
+            <div>
+                <h2 class="subtitle">@L["Caracteres desconhecidos"]</h2>
+                <p class="muted">@L["Digite o que cada desenho mostra, eles serão reconhecidos daqui em diante. Ignore os que não são letras."]</p>
+            </div>
+            <div class="row">
+                @for (var i = 0; i < Math.Min(reading.Unknown.Count, MaxUnknown); i++)
+                {
+                    var index = i;
+                    var c = reading.Unknown[i];
+                    <div class="field" @key="c">
+                        <label class="field-label" for="@("char-" + i)"><img class="scan" src="@PictureOf(c)" height="40" alt="@L["Caractere {0}", i + 1]" /></label>
+                        <input id="@("char-" + i)" class="input input-level" maxlength="2" autocomplete="off" @onchange="e => _taught[index] = e.Value?.ToString()" />
+                    </div>
+                }
+            </div>
+            <div class="row"><button type="button" class="btn btn-outline" @onclick="() => TeachAsync(template)">@L["Salvar e ler de novo"]</button></div>
+        </div>
+    }
+}
+<div class="card card-pad stack">
+    <h2 class="subtitle">@L["Opções da leitura"]</h2>
+    <div class="fields-wide">
+        <SelectField Id="game" Label="@L["Janela do jogo"]" Options="Games" Value="@(Games.Any(g => g.Value == p.Process) ? p.Process : string.Empty)" ValueChanged="@((string v) => Update(s => s.Process = v))" />
+        @if (Games.All(g => g.Value != p.Process || g.Value == string.Empty))
+        {
+            <TextField Id="process" Label="@L["Nome do processo"]" Hint="@L["Como aparece no Gerenciador de Tarefas, sem “.exe”. Para jogos por streaming."]" Value="@p.Process" ValueChanged="v => Update(s => s.Process = v.Trim())" />
+        }
+        <NumberField Id="threshold" Label="@L["Brilho mínimo do texto"]" Hint="@L["De 1 a 255. Diminua se faltarem partes das letras, aumente se o fundo atrapalhar."]" Min="1" Max="255" Value="p.WhiteThreshold" ValueChanged="v => Update(s => s.WhiteThreshold = (int)v)" />
+    </div>
+    <Check Id="no-imprint" Label="@L["Não usar o imprinting lido"]" Hint="@L["Você o informa depois. Útil quando ele é lido errado."]" Value="p.IgnoreImprinting" ValueChanged="v => Update(s => s.IgnoreImprinting = v)" />
+    <TextField Id="replacements" Class="max" Label="@L["Correções dos nomes"]" Hint="@L["Uma por linha, no formato expressão@substituto. Vale para nome, dono e tribo."]" Rows="3" Value="@p.Replacements" ValueChanged="UseReplacements" />
+    <div class="row"><button type="button" class="btn btn-ghost" @onclick="ImportTemplateAsync"><Icon Name="upload" />@L["Usar um modelo do aplicativo original"]</button>
+        @if (template != null)
+        {
+            <button type="button" class="btn btn-ghost" @onclick="() => LearnFontAsync(template)"><Icon Name="scan-text" />@L["Aprender as letras de uma fonte"]</button>
+        }
+    </div>
+</div>
+
+@code {
+    private const int MaxUnknown = 24;
+
+    private readonly Dictionary<int, string> _taught = new();
+    private Species _species;
+    private bool _busy;
+
+    [Inject] private ScreenCreatures Creatures { get; set; }
+    [Inject] private ScreenReader Reader { get; set; }
+    [Inject] private ScreenTemplates Templates { get; set; }
+    [Inject] private IGameScreen Screen { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+    [Inject] private AddFlow Flow { get; set; }
+
+    private Option<string>[] Games =>
+    [
+        new("ArkAscended", "ARK: Survival Ascended"),
+        new("ShooterGame", "ARK: Survival Evolved"),
+        new(string.Empty, L["Outra"])
+    ];
+
+    private void Update(Action<ScreenPreferences> change) => Preferences.Update(p => change(p.Screen));
+
+    private string NameOf(OcrTemplate.OcrLabels label) => label switch
+    {
+        OcrTemplate.OcrLabels.Imprinting => L["Imprinting"],
+        OcrTemplate.OcrLabels.Level => L["Nível"],
+        OcrTemplate.OcrLabels.NameSpecies => L["Nome e espécie"],
+        OcrTemplate.OcrLabels.Tribe => L["Tribo"],
+        OcrTemplate.OcrLabels.Owner => L["Dono"],
+        _ => Display.Stat(ScreenReader.StatOf(label))
+    };
+
+    private async Task CaptureAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var image = await Screen.CaptureAsync(Preferences.Current.Screen.Process, true);
+            if (image == null) Toaster.ShowError(L["O jogo não foi encontrado"], L["Abra o jogo e deixe a janela visível. Se ele usa outro nome de processo, mude em “Opções da leitura”."]);
+            else await ReadAsync(image, true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OpenAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Abrir imagem do jogo"], false, new FileType(L["Imagens"], "png", "jpg", "jpeg", "bmp"));
+        if (paths.Count == 0) return;
+        if (Screen.Load(paths[0]) is { } image) await ReadAsync(image, true);
+        else Toaster.ShowError(L["A imagem não foi lida"], L["Use um arquivo .png, .jpg ou .bmp."]);
+    }
+
+    private async Task PasteAsync()
+    {
+        if (Screen.GetClipboardImage() is { } image) await ReadAsync(image, true);
+        else Toaster.ShowError(L["Não há uma imagem copiada"], L["No jogo, aperte Print Screen e tente de novo."]);
+    }
+
+    private async Task ReadAsync(ScreenImage image, bool showLevels)
+    {
+        _taught.Clear();
+        Creatures.Image = image;
+        Creatures.Reading = null;
+        if (Templates.Find(image.Width, image.Height) is not { } template) return;
+        Creatures.Reading = await Task.Run(() => Creatures.Read(image, template));
+        if (showLevels && Creatures.Reading.HasCreature) await ShowLevelsAsync();
+    }
+
+    private Task ShowLevelsAsync() => State.GuardAsync(() =>
+    {
+        Creatures.Use(Creatures.Reading, _species);
+        State.Go(Flow.Path);
+        return Task.CompletedTask;
+    });
+
+    private async Task CreateTemplate()
+    {
+        if (Templates.Create(Creatures.Image.Width, Creatures.Image.Height) != null) await ReadAsync(Creatures.Image, false);
+    }
+
+    private async Task Move(OcrTemplate template, int label, System.Drawing.Rectangle area)
+    {
+        template.UsedLabelRectangles[label] = area;
+        await KeepAsync(template);
+    }
+
+    private async Task TeachAsync(OcrTemplate template)
+    {
+        foreach (var (index, text) in _taught.Where(t => !string.IsNullOrWhiteSpace(t.Value))) ScreenReader.Teach(template, Creatures.Reading.Unknown[index], text.Trim());
+        await KeepAsync(template);
+    }
+
+    private async Task KeepAsync(OcrTemplate template)
+    {
+        if (!Templates.Save(template)) Toaster.ShowError(L["O modelo não foi salvo"], L["As mudanças valem até fechar o aplicativo."]);
+        await ReadAsync(Creatures.Image, false);
+    }
+
+    private async Task Reset(OcrTemplate template)
+    {
+        Templates.Reset(template);
+        await ReadAsync(Creatures.Image, false);
+    }
+
+    private async Task ImportTemplateAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Abrir modelo"], false, new FileType(L["Modelo de leitura"], "json"));
+        if (paths.Count == 0) return;
+        if (Templates.Import(paths[0]) is { } template)
+        {
+            Toaster.Show(L["Modelo de {0} × {1} salvo", template.resolutionWidth, template.resolutionHeight]);
+            if (Creatures.Image != null) await ReadAsync(Creatures.Image, false);
+        }
+        else Toaster.ShowError(L["O arquivo não é um modelo de leitura"]);
+    }
+
+    /// <summary>
+    /// Adds the characters of a font file in the sizes of the template.
+    /// </summary>
+    private async Task LearnFontAsync(OcrTemplate template)
+    {
+        var paths = await Desktop.PickFilesAsync(L["Abrir a fonte que o jogo usa"], false, new FileType(L["Fontes"], "ttf", "otf"));
+        if (paths.Count == 0) return;
+        var learned = 0;
+        foreach (var (height, characters) in ScreenReader.CharactersOf(template))
+        {
+            if (Screen.DrawCharacters(paths[0], height, characters) is not { } drawn)
+            {
+                Toaster.ShowError(L["O arquivo não é uma fonte"]);
+                return;
+            }
+            learned += drawn.Count(d => Reader.Teach(template, d.picture, d.text));
+        }
+        await KeepAsync(template);
+        Toaster.Show(L["{0} desenhos de letras aprendidos", learned], L["Use “Voltar ao modelo original” se a leitura piorar."]);
+    }
+
+    private void UseReplacements(string text)
+    {
+        if (ScreenReader.FindInvalidReplacement(text) is { } invalid) Toaster.ShowError(L["As correções não foram salvas"], L["“{0}” não é uma expressão regular válida.", invalid]);
+        else Update(s => s.Replacements = text);
+    }
+
+    private static string PictureOf(UnknownCharacter c)
+    {
+        var (width, height) = (c.Pixels.GetLength(0), c.Pixels.GetLength(1));
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                if (c.Pixels[x, y]) Array.Fill(pixels, byte.MaxValue, (y * width + x) * 4, 4);
+        return new ScreenImage(width, height, pixels).ToDataUrl();
+    }
+}

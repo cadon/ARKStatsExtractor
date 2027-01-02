@@ -1,0 +1,15 @@
+<details>
+    <summary>@L["O que significam esses níveis?"]</summary>
+    <div class="stack-sm">
+        <p><strong>@L["Selvagens"]</strong> @L["passam para os filhotes: são os que importam para breeding."]</p>
+        @if (IsAsa)
+        {
+            <p><strong>@L["Mutação"]</strong> @L["também passa para os filhotes e aparece só no Ascended."]</p>
+        }
+        <p><strong>@L["Domados"]</strong> @L["são os pontos que você distribuiu. Eles não são herdados."]</p>
+    </div>
+</details>
+
+@code {
+    [Parameter] public bool IsAsa { get; set; }
+}

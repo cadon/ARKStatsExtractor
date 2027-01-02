@@ -1,0 +1,44 @@
+@inject Browser Browser
+
+@if (_errors.Count > 0)
+{
+    <div class="notice" id="@(Id + "-errors")" tabindex="-1" role="group" aria-labelledby="@(Id + "-errors-title")" data-focus-target>
+        <h2 id="@(Id + "-errors-title")">@L["Corrija para continuar"]</h2>
+        <ul>
+            @foreach (var error in _errors)
+            {
+                <li @key="error.Id"><button type="button" @onclick="() => Browser.FocusAsync(Selector(error.Id))">@error.Message</button></li>
+            }
+        </ul>
+    </div>
+}
+<form id="@Id" novalidate class="@Class" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <CascadingValue Value="_errors">@ChildContent</CascadingValue>
+</form>
+
+@code {
+    private IReadOnlyList<FieldError> _errors = Array.Empty<FieldError>();
+    private bool _focusErrors;
+
+    [Parameter, EditorRequired] public string Id { get; set; }
+    /// <summary>Returns the errors, empty if everything is valid.</summary>
+    [Parameter, EditorRequired] public Func<Task<IReadOnlyList<FieldError>>> Submit { get; set; }
+    [Parameter] public string Class { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private async Task SubmitAsync()
+    {
+        _errors = await Submit();
+        _focusErrors = _errors.Count > 0;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // the list of errors only exists after it was rendered
+        if (!_focusErrors) return;
+        _focusErrors = false;
+        await Browser.FocusAsync($"#{Id}-errors");
+    }
+
+    private static string Selector(string id) => $"[id=\"{id}\"]";
+}

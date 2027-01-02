@@ -1,0 +1,28 @@
+<div class="card">
+    <div class="card-line">
+        <h2 class="subtitle">@L["Ferramentas"]</h2>
+        <p class="muted">@L["Para servidores modificados, mods novos e testes. Não são necessárias no uso normal."]</p>
+    </div>
+    <ul class="items">
+        @foreach (var (path, icon, title, text) in Tools)
+        {
+            <li @key="path" class="row-link">
+                <Icon Name="@icon" Class="icon-lg" />
+                <div class="grow"><a class="row-button" href="@path">@title</a><p class="muted">@text</p></div>
+                <Icon Name="chevron-right" />
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    private (string path, string icon, string title, string text)[] Tools =>
+    [
+        ("ferramentas/sobreposicao", "layers", L["Sobreposição no jogo"], L["Veja timers, níveis e avisos em cima do jogo."]),
+        ("adicionar/tela", "scan-text", L["Leitura da tela"], L["Leia os valores do inventário aberto no jogo, sem exportar."]),
+        ("ferramentas/stats", "sliders-horizontal", L["Valores das espécies"], L["Mude os stats de uma espécie, para servidores ou mods que usam outros."]),
+        ("ferramentas/multiplicadores", "calculator", L["Descobrir multiplicadores"], L["Compare uma criatura com a fórmula do jogo e encontre o multiplicador que falta."]),
+        ("ferramentas/testes", "list-checks", L["Testes de extração"], L["Confira se os níveis de criaturas conhecidas são encontrados."]),
+        ("ferramentas/exemplos", "wand-sparkles", L["Criaturas de exemplo"], L["Preencha uma biblioteca com criaturas inventadas para experimentar."])
+    ];
+}

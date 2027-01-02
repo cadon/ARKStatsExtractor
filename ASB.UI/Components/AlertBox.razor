@@ -1,0 +1,9 @@
+<div class="alert alert-@Tone" role="@(Announce ? "alert" : null)"><Icon Name="@(Tone == "info" ? "info" : "triangle-alert")" /><div>@ChildContent</div></div>
+
+@code {
+    /// <summary>warn, bad or info</summary>
+    [Parameter] public string Tone { get; set; } = "bad";
+    /// <summary>Read it immediately, for messages that appear after an action.</summary>
+    [Parameter] public bool Announce { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

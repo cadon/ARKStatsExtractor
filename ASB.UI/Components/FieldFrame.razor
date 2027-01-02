@@ -1,0 +1,21 @@
+<div class="field @Class">
+    <label for="@Id" class="field-label">@Label</label>
+    @ChildContent
+    @if (Error != null)
+    {
+        <p id="@(Id + "-e")" class="field-error"><Icon Name="triangle-alert" />@Error</p>
+    }
+    @if (Hint != null)
+    {
+        <p id="@(Id + "-h")" class="field-hint">@Hint</p>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; }
+    [Parameter] public string Label { get; set; }
+    [Parameter] public string Hint { get; set; }
+    [Parameter] public string Error { get; set; }
+    [Parameter] public string Class { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+}

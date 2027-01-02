@@ -1,0 +1,108 @@
+@inject IDesktop Desktop
+@inject LibraryActions Actions
+
+@{
+    var p = Preferences.Current;
+}
+<div class="card card-pad stack-lg max">
+    <Choice Id="game" Label="@L["Jogo"]" Hint="@L["O cálculo e as mutações mudam entre os dois jogos."]" Options="Games" Value="_isAsa" ValueChanged="@((bool isAsa) => UseGameAsync(isAsa))" />
+    <div class="stack-sm">
+        <Choice Id="server" Label="@L["Servidor"]" Hint="@L["Servidores personalizados podem ter multiplicadores diferentes."]" Options="Servers" Value="IsOfficial" ValueChanged="@((bool official) => UseServer(official))" />
+        @if (!IsOfficial)
+        {
+            <a class="link" href="configuracoes/servidor">@L["Ver e mudar os multiplicadores"]</a>
+        }
+    </div>
+    <Choice Id="theme" Label="@L["Tema"]" Options="Themes" Value="p.Theme" ValueChanged="@((Theme t) => Preferences.Update(x => x.Theme = t))" />
+    <Choice Id="accent" Label="@L["Cor de destaque"]" Options="Accents" Value="p.Accent" ValueChanged="@((AccentColor c) => Preferences.Update(x => x.Accent = c))" />
+    <Choice Id="size" Label="@L["Tamanho do texto"]" Hint="@L["Aumenta textos e controles juntos."]" Options="Sizes" Value="p.TextSize" ValueChanged="@((TextSize t) => Preferences.Update(x => x.TextSize = t))" />
+    <Choice Id="language" Label="@L["Idioma"]" Options="Languages" Value="p.Language" ValueChanged="@((string t) => Preferences.Update(x => x.Language = t))" />
+    <Choice Id="temperature" Label="@L["Temperatura"]" Options="Temperatures" Value="p.TemperatureInCelsius" ValueChanged="@((bool t) => Preferences.Update(x => x.TemperatureInCelsius = t))" />
+    <Check Id="images" Label="@L["Mostrar imagens das espécies"]" Hint="@L["Baixa do GitHub só as das espécies que aparecem na tela e guarda neste computador. Seus dados não são enviados."]" Value="p.ShowSpeciesImages" ValueChanged="v => Preferences.Update(x => x.ShowSpeciesImages = v)" />
+</div>
+<AlarmCard />
+<UpdateCard />
+<div class="card card-pad stack max">
+    <div>
+        <h2 class="subtitle">@L["Levar as configurações para outro computador"]</h2>
+        <p class="muted">@L["O arquivo tem suas preferências, padrões de nome e cores procuradas. Não tem criaturas nem a senha do Export Gun."]</p>
+    </div>
+    <div class="row">
+        <button type="button" class="btn btn-outline" @onclick="Actions.ExportSettingsAsync"><Icon Name="save" />@L["Salvar configurações"]</button>
+        <button type="button" class="btn btn-outline" @onclick="Actions.ImportSettingsAsync"><Icon Name="file-up" />@L["Usar um arquivo salvo"]</button>
+    </div>
+</div>
+<div class="card card-pad stack-md max">
+    <h2 class="subtitle">@L["Sobre"]</h2>
+    <p>@L["Fork não oficial do ARK Smart Breeding, com outra interface e o mesmo cálculo. Licença MIT."]</p>
+    <div class="row">
+        <button type="button" class="btn btn-outline" @onclick="@(() => Desktop.OpenWebsite("https://github.com/GuilhermeDemoliner/ARKSmartBreeding-ModernUI"))"><Icon Name="external-link" />@L["Página deste projeto"]</button>
+        <button type="button" class="btn btn-outline" @onclick="@(() => Desktop.OpenWebsite("https://github.com/cadon/ARKStatsExtractor"))"><Icon Name="external-link" />@L["Projeto original"]</button>
+        <button type="button" class="btn btn-outline" @onclick="@(() => Desktop.OpenWebsite("https://github.com/cadon/ARKStatsExtractor/wiki"))"><Icon Name="external-link" />@L["Manual do original"]</button>
+    </div>
+</div>
+
+@code {
+    private Option<Theme>[] Themes => [new(Theme.Dark, L["Escuro"]), new(Theme.Light, L["Claro"]), new(Theme.System, L["Do Windows"])];
+    private Option<AccentColor>[] Accents => [new(AccentColor.Teal, L["Turquesa"]), new(AccentColor.Blue, L["Azul"]), new(AccentColor.Violet, L["Violeta"]), new(AccentColor.Pink, L["Rosa"]), new(AccentColor.Amber, L["Âmbar"])];
+    private Option<TextSize>[] Sizes => [new(TextSize.Normal, L["Normal"]), new(TextSize.Large, L["Grande"]), new(TextSize.ExtraLarge, L["Maior"]), new(TextSize.Huge, L["Muito grande"])];
+    private Option<string>[] Languages => [new("pt-BR", "Português"), new("en", "English"), new("", L["Do Windows"])];
+
+    private static readonly Option<bool>[] Games = [new(true, "Ascended"), new(false, "Evolved")];
+    private Option<bool>[] Servers => [new(true, L["Oficial"]), new(false, L["Personalizado"])];
+
+    /// <summary>The user wants to enter other multipliers, but they are still the official ones.</summary>
+    private bool _isCustom;
+
+    [Inject] private ServerSettingsService Server { get; set; }
+
+    private bool IsOfficial => !_isCustom && Server.IsOfficial;
+
+    /// <summary>The chosen game, also while the user is asked if the creature in progress can be discarded.</summary>
+    private bool _isAsa;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _isAsa = Library.IsAsa;
+    }
+
+    protected override void OnChange()
+    {
+        if (State.PendingLoss == null) _isAsa = Library.IsAsa;
+    }
+
+    private Task UseGameAsync(bool isAsa)
+    {
+        _isAsa = isAsa;
+        // a creature in progress uses the values of before
+        return State.GuardAsync(() => ChangeGame(isAsa));
+    }
+
+    private Task ChangeGame(bool isAsa)
+    {
+        var before = (game: Library.Current.Game, mods: Library.Current.modIDs.ToArray());
+        // mods are only for one of the games
+        Library.UpdateGame(isAsa ? Ark.Asa : Ark.Ase, []);
+        Toaster.ShowUndo(L["Jogo alterado"], L["Desfazer: mudar jogo e mods"], () =>
+        {
+            Library.UpdateGame(before.game, before.mods);
+            return Task.CompletedTask;
+        });
+        return Task.CompletedTask;
+    }
+
+    private void UseServer(bool official)
+    {
+        _isCustom = !official;
+        if (!official || Server.IsOfficial) return;
+        var before = Library.Current.serverMultipliers;
+        Server.UseOfficial();
+        Toaster.ShowUndo(L["Multiplicadores oficiais aplicados"], L["Desfazer: mudar o servidor"], () =>
+        {
+            Library.UpdateServer(l => l.serverMultipliers = before);
+            return Task.CompletedTask;
+        });
+    }
+    private static readonly Option<bool>[] Temperatures = [new(true, "°C"), new(false, "°F")];
+}

@@ -1,0 +1,55 @@
+@* Main card with the steps at the top, the creature next to it. *@
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    @if (AsideFirst && !State.IsWide)
+    {
+        @Panel
+    }
+    <div class="card">
+        <nav aria-label="@L["Etapas"]">
+            <ol class="steps">
+                @for (var i = 0; i < Steps.Length; i++)
+                {
+                    var (path, label) = Steps[i];
+                    <li aria-current="@(i == Step ? "step" : null)" @key="path">
+                        @if (i < Step && !(i == 1 && !Flow.CanCorrectValues))
+                        {
+                            <a href="@path"><Icon Name="circle-check" />@label</a>
+                        }
+                        else
+                        {
+                            <span class="step"><span aria-hidden="true" class="num">@(i + 1)</span>@label</span>
+                        }
+                    </li>
+                }
+            </ol>
+        </nav>
+        <div class="@(IsFlush ? null : "card-pad")">@ChildContent</div>
+    </div>
+    @if (!(AsideFirst && !State.IsWide))
+    {
+        @Panel
+    }
+</div>
+
+@code {
+    [Inject] private AddFlow Flow { get; set; }
+
+    /// <summary>Index of the current step.</summary>
+    [Parameter, EditorRequired] public int Step { get; set; }
+    /// <summary>The content fills the whole card, e.g. a table.</summary>
+    [Parameter] public bool IsFlush { get; set; }
+    /// <summary>In narrow windows the summary and the action are before the content.</summary>
+    [Parameter] public bool AsideFirst { get; set; }
+    [Parameter] public RenderFragment Aside { get; set; }
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private (string path, string label)[] Steps =>
+    [
+        ("adicionar", L["Origem"]),
+        ("adicionar/dados", L["Dados"]),
+        ("adicionar/resultado", L["Resultado"]),
+        ("adicionar/salvar", L["Salvar"])
+    ];
+
+    private RenderFragment Panel => @<aside aria-label="@L["Resumo da criatura"]"><div class="card"><div class="card-body stack">@Aside</div></div></aside>;
+}

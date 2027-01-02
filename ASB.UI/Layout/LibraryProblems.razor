@@ -1,0 +1,66 @@
+@implements IDisposable
+@inject LibraryService Library
+@inject LibraryActions Actions
+@inject Startup Startup
+
+@if (Startup.OpenProblem is { } open)
+{
+    <section class="notice stack-sm" role="alert">
+        <h2>@L["A última biblioteca não foi aberta"]</h2>
+        <p class="any">@Problems.Describe(L, open)</p>
+        <p>@L["O arquivo não foi alterado. Você está usando a biblioteca “{0}”.", Library.Name]</p>
+        <div class="row">
+            <button type="button" class="btn btn-outline" @onclick="Actions.OpenLibraryAsync">@L["Abrir outra biblioteca"]</button>
+            <button type="button" class="btn btn-ghost" @onclick="Startup.DismissProblem">@L["Continuar com esta"]</button>
+        </div>
+    </section>
+}
+@if (Library.SaveError is { } error)
+{
+    <section class="notice stack-sm" role="alert">
+        <h2>@L["As últimas mudanças não foram salvas"]</h2>
+        <p class="any">@Problems.Describe(L, error)</p>
+        <div class="row">
+            @if (error.Problem == LibraryFileProblem.ChangedByOther)
+            {
+                <button type="button" class="btn btn-outline" @onclick="Actions.ReloadLibraryAsync">@L["Abrir a versão do arquivo"]</button>
+                <button type="button" class="btn btn-ghost" @onclick="() => Library.SaveAsync(true)">@L["Manter a minha versão"]</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-outline" @onclick="() => Library.SaveAsync()">@L["Tentar de novo"]</button>
+                <button type="button" class="btn btn-ghost" @onclick="Actions.SaveLibraryAsAsync">@L["Salvar em outro lugar"]</button>
+            }
+        </div>
+    </section>
+}
+@if (Library.MissingMods.Count > 0 || Library.CreaturesOfUnknownSpecies > 0)
+{
+    <AlertBox Tone="warn">
+        @if (Library.CreaturesOfUnknownSpecies > 0)
+        {
+            @L.Count(Library.CreaturesOfUnknownSpecies, "{0} criatura não é mostrada, porque a espécie não é conhecida.", "{0} criaturas não são mostradas, porque a espécie não é conhecida.")
+        }
+        @if (Library.MissingMods.Count > 0)
+        {
+            <text> @L["Faltam os dados dos mods: {0}.", L.List(Library.MissingMods)]</text>
+        }
+        <text> </text><a class="link" href="configuracoes/mods">@L["Ver mods"]</a>
+    </AlertBox>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Library.SaveStateChanged += Refresh;
+        Library.Changed += Refresh;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Library.SaveStateChanged -= Refresh;
+        Library.Changed -= Refresh;
+    }
+}

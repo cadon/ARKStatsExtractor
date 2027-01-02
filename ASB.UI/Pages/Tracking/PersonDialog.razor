@@ -1,0 +1,53 @@
+<Dialog Id="person" Title="@Title" OnClose="OnClose" ReturnFocus="main h1">
+    <ChildContent>
+        <ErrorForm Id="f-person" Class="stack-md" Submit="SaveAsync">
+            <TextField Id="p-name" Label="@L["Nome"]" @bind-Value="_name" />
+            @if (Relations == null)
+            {
+                <TextField Id="p-tribe" Label="@L["Tribo"]" @bind-Value="_tribe" />
+                <NumberField Id="p-level" Label="@L["Nível"]" Max="1000" Value="_level" ValueChanged="v => _level = (int)v" />
+            }
+            else
+            {
+                <SelectField Id="p-relation" Label="@L["Relação"]" Options="Relations" @bind-Value="_relation" />
+            }
+            <TextField Id="p-note" Label="@L["Anotações"]" Rows="3" @bind-Value="_note" />
+        </ErrorForm>
+    </ChildContent>
+    <Actions>
+        <button type="button" class="btn btn-outline" @onclick="OnClose">@L["Cancelar"]</button>
+        <button type="submit" form="f-person" class="btn btn-primary">@L["Salvar"]</button>
+    </Actions>
+</Dialog>
+
+@code {
+    private string _name, _tribe, _note;
+    private int _level;
+    private Tribe.Relation _relation;
+
+    public sealed record Result(string Name, string Tribe, int Level, Tribe.Relation Relation, string Note);
+
+    [Parameter, EditorRequired] public string Title { get; set; }
+    [Parameter] public string Name { get; set; }
+    [Parameter] public string Tribe { get; set; }
+    [Parameter] public int Level { get; set; }
+    [Parameter] public string Note { get; set; }
+    [Parameter] public Tribe.Relation Relation { get; set; }
+    /// <summary>Only for tribes.</summary>
+    [Parameter] public Option<Tribe.Relation>[] Relations { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<Result> OnSave { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        (_name, _tribe, _level, _note, _relation) = (Name, Tribe, Level, Note, Relation);
+    }
+
+    private async Task<IReadOnlyList<FieldError>> SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return [new FieldError("p-name", L["Informe o nome"])];
+        await OnSave.InvokeAsync(new Result(_name.Trim(), _tribe, _level, _relation, _note));
+        return [];
+    }
+}

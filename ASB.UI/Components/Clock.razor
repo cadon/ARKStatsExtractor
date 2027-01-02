@@ -1,0 +1,19 @@
+@implements IDisposable
+
+@* Displays its content again every second. *@
+@ChildContent
+
+@code {
+    private readonly PeriodicTimer _timer = new(TimeSpan.FromSeconds(1));
+
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    protected override void OnInitialized() => _ = RunAsync();
+
+    private async Task RunAsync()
+    {
+        while (await _timer.WaitForNextTickAsync()) await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => _timer.Dispose();
+}

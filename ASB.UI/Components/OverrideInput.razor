@@ -1,0 +1,24 @@
+@inject Display Display
+
+@* A number that replaces a value of the game. Empty: the value of the game is used. *@
+<input class="input level-input num" type="text" inputmode="decimal" autocomplete="off" aria-label="@Label" aria-invalid="@(_invalid ? "true" : null)" placeholder="@Display.Number(Default, 6)" title="@(_invalid ? L["Informe um número"] : L["Valor do jogo: {0}", Display.Number(Default, 6)])"
+       value="@(_invalid ? _text : Value is { } v ? Display.Number(v, 6) : null)" @onchange="ChangeAsync" />
+
+@code {
+    private bool _invalid;
+    private string _text;
+
+    [Parameter, EditorRequired] public string Label { get; set; }
+    [Parameter] public double Default { get; set; }
+    [Parameter] public double? Value { get; set; }
+    [Parameter] public EventCallback<double?> ValueChanged { get; set; }
+
+    private async Task ChangeAsync(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        var value = 0d;
+        var isEmpty = string.IsNullOrWhiteSpace(_text);
+        _invalid = !isEmpty && !Display.TryParse(_text, out value);
+        if (!_invalid) await ValueChanged.InvokeAsync(isEmpty ? null : value);
+    }
+}

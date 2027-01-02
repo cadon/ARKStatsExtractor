@@ -1,0 +1,29 @@
+@inherits FieldBase
+@typeparam T
+
+<FieldFrame Id="@Id" Label="@Label" Hint="@Hint" Error="@Error" Class="@Class">
+    <select id="@Id" class="input" aria-invalid="@Invalid" aria-describedby="@DescribedBy" @onchange="ChangeAsync">
+        @for (var i = 0; i < Options.Count; i++)
+        {
+            <option value="@i" selected="@(i == SelectedIndex)" @key="(i, Options[i].Text)">@Options[i].Text</option>
+        }
+    </select>
+</FieldFrame>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Option<T>> Options { get; set; }
+    [Parameter] public T Value { get; set; }
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+
+    private int SelectedIndex
+    {
+        get
+        {
+            for (var i = 0; i < Options.Count; i++)
+                if (EqualityComparer<T>.Default.Equals(Options[i].Value, Value)) return i;
+            return 0;
+        }
+    }
+
+    private Task ChangeAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(Options[int.Parse(e.Value!.ToString()!)].Value);
+}

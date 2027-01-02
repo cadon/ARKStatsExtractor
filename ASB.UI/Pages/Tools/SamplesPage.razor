@@ -1,0 +1,73 @@
+@page "/ferramentas/exemplos"
+
+<ToolHead Title="@L["Criaturas de exemplo"]" Lead="@L["São adicionadas à biblioteca aberta. Para não misturar com as suas, crie outra biblioteca antes."]" />
+<div class="card card-pad stack max">
+    <div class="fields">
+        <NumberField Id="count" Label="@L["Quantas criaturas"]" Min="1" Max="2000" Value="_count" ValueChanged="v => _count = (int)v" />
+        <NumberField Id="generations" Label="@L["Gerações de filhotes"]" Hint="@L["Os melhores pares têm filhotes em cada geração."]" Max="50" Value="_generations" ValueChanged="v => _generations = (int)v" />
+        @if (_generations > 0)
+        {
+            <NumberField Id="pairs" Label="@L["Pares por geração"]" Min="1" Max="20" Value="_pairs" ValueChanged="v => _pairs = (int)v" />
+        }
+    </div>
+    <Choice Id="which" Label="@L["Espécies"]" Options="Which" Value="_random" ValueChanged="@((bool r) => _random = r)" />
+    @if (_random)
+    {
+        <NumberField Id="species-count" Label="@L["Quantas espécies"]" Min="1" Max="100" Value="_speciesCount" ValueChanged="v => _speciesCount = (int)v" />
+    }
+    else
+    {
+        <SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="s => _species = s" />
+    }
+    <details>
+        <summary>@L["Mais opções"]</summary>
+        <div class="stack-md">
+            <div class="fields">
+                <NumberField Id="max-stat" Label="@L["Nível máximo por stat"]" Hint="@L["0 para não limitar."]" Max="255" Value="_maxStat" ValueChanged="v => _maxStat = (int)v" />
+                <NumberField Id="higher" Label="@L["Chance do stat mais alto (%)"]" Max="100" Decimals="1" Value="_higher" ValueChanged="v => _higher = v" />
+                <NumberField Id="mutation" Label="@L["Chance de mutação (%)"]" Max="100" Decimals="1" Value="_mutation" ValueChanged="v => _mutation = v" />
+            </div>
+            <div class="checks">
+                <Check Label="@L["São domadas"]" Value="_tamed" ValueChanged="v => _tamed = v" />
+                <Check Label="@L["Têm dono, tribo e servidor"]" Value="_owned" ValueChanged="v => _owned = v" />
+            </div>
+        </div>
+    </details>
+    <div class="row"><button type="button" class="btn btn-primary" @onclick="Create"><Icon Name="plus" />@L["Criar"]</button></div>
+</div>
+
+@code {
+    private int _count = 20;
+    private int _generations = 4;
+    private int _pairs = 2;
+    private bool _random;
+    private int _speciesCount = 10;
+    private Species _species;
+    private int _maxStat;
+    private double _higher = Ark.ProbabilityInheritHigherLevel * 100;
+    private double _mutation = Ark.ProbabilityOfMutation * 100;
+    private bool _tamed = true;
+    private bool _owned = true;
+
+    [Inject] private LibraryView View { get; set; }
+
+    private Option<bool>[] Which => [new(false, L["Uma espécie"]), new(true, L["Sorteadas"])];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _species = View.Species ?? Library.Creatures.FirstOrDefault()?.Species ?? (Values.V.TryGetSpeciesByName("Rex", out var rex) ? rex : Values.V.Species.First(s => s.IsDomesticable));
+    }
+
+    private void Create()
+    {
+        var created = DummyCreatures.CreateCreatures(_count, _random ? null : _species, _speciesCount, _tamed, _generations, _pairs, Library.IsAsa, _higher / 100, _mutation / 100,
+            Library.Current.maxWildLevel, _maxStat > 0 ? _maxStat : -1, _owned, _owned, _owned);
+        Library.Restore(created);
+        Toaster.ShowUndo(L.Count(created.Count, "{0} criatura de exemplo adicionada", "{0} criaturas de exemplo adicionadas"), L["Desfazer: criaturas de exemplo"], () =>
+        {
+            Library.Remove(created);
+            return Task.CompletedTask;
+        });
+    }
+}

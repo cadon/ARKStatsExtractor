@@ -1,0 +1,34 @@
+@inherits FieldBase
+@typeparam T
+
+@* Options next to each other, the whole label can be clicked. *@
+<fieldset class="field @Class" aria-describedby="@DescribedBy">
+    <legend class="field-label">@Label</legend>
+    <div class="options @(IsLarge ? "options-large" : null)">
+        @for (var i = 0; i < Options.Count; i++)
+        {
+            var option = Options[i];
+            <label class="option" @key="i">
+                <input type="radio" id="@(i == 0 ? Id : null)" name="@Id" checked="@(HasValue && EqualityComparer<T>.Default.Equals(option.Value, Value))" @onchange="() => ValueChanged.InvokeAsync(option.Value)" />
+                <span>@option.Text@if (option.Detail != null) { <small>@option.Detail</small> }</span>
+            </label>
+        }
+    </div>
+    @if (Error != null)
+    {
+        <p id="@(Id + "-e")" class="field-error"><Icon Name="triangle-alert" />@Error</p>
+    }
+    @if (Hint != null)
+    {
+        <p id="@(Id + "-h")" class="field-hint">@Hint</p>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Option<T>> Options { get; set; }
+    [Parameter] public T Value { get; set; }
+    /// <summary>False: nothing is selected.</summary>
+    [Parameter] public bool HasValue { get; set; } = true;
+    [Parameter] public bool IsLarge { get; set; }
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+}

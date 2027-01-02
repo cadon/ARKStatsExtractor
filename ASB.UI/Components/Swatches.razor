@@ -1,0 +1,23 @@
+@{
+    var regions = Regions().ToArray();
+}
+@if (regions.Length == 0)
+{
+    <text>–</text>
+}
+else
+{
+    <span class="swatches">
+        @foreach (var (region, id) in regions)
+        {
+            <ColorSwatch @key="region" Id="@id" Region="@region" />
+        }
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public Creature Creature { get; set; }
+
+    private IEnumerable<(int region, byte id)> Regions() => Creature.colors == null || Creature.colors.All(c => c == 0) ? [] : Creature.colors
+        .Select((id, i) => (i, id)).Where(r => Creature.Species.EnabledColorRegions?.ElementAtOrDefault(r.i) != false);
+}

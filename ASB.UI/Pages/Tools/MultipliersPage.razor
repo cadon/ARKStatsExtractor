@@ -1,0 +1,255 @@
+@page "/ferramentas/multiplicadores"
+
+<ToolHead Title="@L["Descobrir multiplicadores"]" Lead="@L["Informe os níveis e os valores que o jogo mostra. Os stats que não batem indicam um multiplicador diferente."]" />
+<div class="split" data-aside="@(State.IsWide ? "" : null)">
+    <div class="card card-pad stack-lg">
+        <div class="row row-end">
+            <div class="grow"><SpeciesField Id="species" Label="@L["Espécie"]" Value="_species" ValueChanged="Use" /></div>
+            <button type="button" class="btn btn-outline" @onclick="OpenAsync"><Icon Name="file-up" />@L["Usar criatura exportada"]</button>
+        </div>
+        @if (_species != null)
+        {
+            <div class="fields">
+                <SelectField Id="origin" Label="@L["Origem"]" Options="Origins" Value="_origin" ValueChanged="@((CreatureOrigin o) => _origin = o)" />
+                @if (_origin == CreatureOrigin.Tamed)
+                {
+                    <NumberField Id="te" Label="@L["Eficácia (%)"]" Max="100" Decimals="4" Value="_effectiveness" ValueChanged="v => _effectiveness = v" />
+                }
+                @if (_origin == CreatureOrigin.Bred)
+                {
+                    <NumberField Id="imprint" Label="@L["Imprinting (%)"]" Max="1000" Decimals="4" Value="_imprinting" ValueChanged="v => _imprinting = v" />
+                }
+            </div>
+            <div class="scroll-x" role="region" aria-label="@L["Comparação por stat"]" tabindex="0">
+                <table class="table table-plain level-table">
+                    <thead><tr>
+                        <th scope="col">@L["Stat"]</th><th scope="col">@L["Selvagens"]</th>
+                        @if (Library.IsAsa) { <th scope="col">@L["Mutação"]</th> }
+                        @if (IsTamed) { <th scope="col">@L["Domados"]</th> }
+                        <th scope="col">@L["No jogo"]</th><th scope="col" class="end">@L["Pela fórmula"]</th><th scope="col">@L["Comparação"]</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var s in Display.StatOrder.Where(_species.UsesStat))
+                        {
+                            var stat = s;
+                            var name = Display.Stat(s, _species);
+                            var calculated = Calculate(s);
+                            <tr @key="s">
+                                <th scope="row">@name</th>
+                                <td><LevelInput Label="@L["{0}, selvagens", name]" Value="_wild[stat]" ValueChanged="v => _wild[stat] = v" /></td>
+                                @if (Library.IsAsa) { <td><LevelInput Label="@L["{0}, mutação", name]" Max="255" Value="_mutated[stat]" ValueChanged="v => _mutated[stat] = v" /></td> }
+                                @if (IsTamed) { <td><LevelInput Label="@L["{0}, domados", name]" Value="_dom[stat]" ValueChanged="v => _dom[stat] = v" /></td> }
+                                <td><TargetInput Label="@L["{0}, valor no jogo", name]" IsPercentage="Stats.IsPercentage(s)" Value="_observed[stat]" ValueChanged="v => _observed[stat] = v" /></td>
+                                <td class="end">@Display.StatValue(s, calculated)</td>
+                                <td>
+                                    @if (_observed[s] > 0)
+                                    {
+                                        if (EquationOf(s).Matches(_observed[s], calculated))
+                                        {
+                                            <Tag Tone="good" Icon="circle-check">@L["Bate"]</Tag>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-outline" aria-pressed="@(_stat == stat ? "true" : "false")" aria-label="@L["Procurar o motivo em {0}", name]" @onclick="() => Select(stat)"><Icon Name="search" />@Display.StatValue(s, _observed[s] - calculated)</button>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    @if (_species != null)
+    {
+        <aside aria-label="@L["Motivos possíveis"]">
+            <div class="card card-pad stack">
+                @if (_stat < 0 || _observed[_stat] <= 0)
+                {
+                    <h2 class="subtitle">@L["Motivos possíveis"]</h2>
+                    <p class="muted">@L["Escolha um stat que não bate para ver qual valor explicaria a diferença."]</p>
+                }
+                else
+                {
+                    var equation = EquationOf(_stat);
+                    <div>
+                        <h2 class="subtitle">@L["Motivos possíveis em {0}", Display.Stat(_stat, _species)]</h2>
+                        <p class="muted">@L["Cada linha supõe que todo o resto está certo."]</p>
+                    </div>
+                    <ul class="items flush" role="status">
+                        @foreach (var (factor, label) in Factors)
+                        {
+                            if (equation.Solve(factor, _observed[_stat], _wild[_stat], _mutated[_stat], _dom[_stat], IsTamed) is not { } solved || !double.IsFinite(solved)) continue;
+                            var percent = factor is StatFactor.TamingEffectiveness or StatFactor.Imprinting;
+                            <li @key="factor">
+                                <div class="grow"><p class="strong">@label</p><p class="muted num">@L["de {0} para {1}", Show(equation[factor], percent), Show(solved, percent)]</p></div>
+                                @if (ServerSetter(factor) is { } set)
+                                {
+                                    <button type="button" class="btn btn-outline" aria-label="@L["Usar {0} em {1}", Show(solved, false), label]" @onclick="() => Apply(label, solved, set)">@L["Usar"]</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <details>
+                        <summary>@L["Ou os níveis são outros"]</summary>
+                        <ul class="items flush">
+                            @foreach (var (wild, dom, value) in equation.ClosestLevels(_observed[_stat], IsTamed, Library.Current.maxWildLevel, IsTamed ? Library.Current.maxDomLevel : 0, 5))
+                            {
+                                <li @key="(wild, dom)"><span class="grow num">@L["{0} selvagens, {1} domados: {2}", wild, dom, Display.StatValue(_stat, value)]</span><button type="button" class="btn btn-ghost" aria-label="@L["Usar {0} selvagens e {1} domados", wild, dom]" @onclick="() => (_wild[_stat], _dom[_stat]) = (wild, dom)">@L["Usar"]</button></li>
+                            }
+                        </ul>
+                    </details>
+                    @if (_origin == CreatureOrigin.Tamed)
+                    {
+                        <details>
+                            <summary>@L["Os dois multiplicadores de domar"]</summary>
+                            <div class="stack-md">
+                                <p class="muted">@L["Com duas criaturas de eficácias diferentes dá para calcular a soma e a afinidade juntas. Guarde esta medida, informe a segunda criatura e calcule."]</p>
+                                <div class="row">
+                                    <button type="button" class="btn btn-outline" @onclick="() => _first = (_stat, Current)">@(_first?.stat == _stat ? L["Trocar a primeira medida"] : L["Guardar esta medida"])</button>
+                                    @if (_first?.stat == _stat)
+                                    {
+                                        <button type="button" class="btn btn-primary" @onclick="SolveTaming">@L["Calcular com as duas"]</button>
+                                    }
+                                </div>
+                                @if (_first?.stat == _stat)
+                                {
+                                    <p class="muted" role="status">@L["Primeira medida: {0} com eficácia de {1}", Display.StatValue(_stat, _first.Value.value.Value), Display.Percent2(_first.Value.value.TamingEffectiveness)]</p>
+                                }
+                            </div>
+                        </details>
+                    }
+                }
+                <a class="btn btn-ghost" href="configuracoes/servidor">@L["Ver a configuração do servidor"]</a>
+            </div>
+        </aside>
+    }
+</div>
+
+@code {
+    private readonly int[] _wild = new int[Stats.StatsCount];
+    private readonly int[] _mutated = new int[Stats.StatsCount];
+    private readonly int[] _dom = new int[Stats.StatsCount];
+    private readonly double[] _observed = new double[Stats.StatsCount];
+    private Species _species;
+    private CreatureOrigin _origin = CreatureOrigin.Tamed;
+    private double _effectiveness = 100;
+    private double _imprinting;
+    private int _stat = -1;
+    private (int stat, StatMeasurement value)? _first;
+
+    [Inject] private LibraryView View { get; set; }
+    [Inject] private StatOverrideService Overrides { get; set; }
+    [Inject] private CreatureImportService Import { get; set; }
+    [Inject] private IDesktop Desktop { get; set; }
+
+    private bool IsTamed => _origin != CreatureOrigin.Wild;
+
+    private Option<CreatureOrigin>[] Origins => [new(CreatureOrigin.Wild, L["Selvagem"]), new(CreatureOrigin.Tamed, L["Domada"]), new(CreatureOrigin.Bred, L["Criada por você"])];
+
+    private (StatFactor factor, string label)[] Factors =>
+    [
+        (StatFactor.ServerWildLevel, L["Servidor: nível selvagem"]), (StatFactor.ServerDomLevel, L["Servidor: nível domado"]), (StatFactor.ServerTamingAdd, L["Servidor: domar, soma"]),
+        (StatFactor.ServerTamingAffinity, L["Servidor: domar, afinidade"]), (StatFactor.ServerImprinting, L["Servidor: efeito do imprinting"]),
+        (StatFactor.TamingEffectiveness, L["Criatura: eficácia"]), (StatFactor.Imprinting, L["Criatura: imprinting"]),
+        (StatFactor.Base, L["Espécie: valor base"]), (StatFactor.PerWildLevel, L["Espécie: por nível selvagem"]), (StatFactor.PerDomLevel, L["Espécie: por nível domado"]),
+        (StatFactor.TamingAdd, L["Espécie: domar, soma"]), (StatFactor.TamingAffinity, L["Espécie: domar, afinidade"]), (StatFactor.ImprintingOfStat, L["Espécie: efeito do imprinting"])
+    ];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _species = View.Species ?? Library.Creatures.FirstOrDefault()?.Species;
+    }
+
+    protected override void OnChange() => _species = _species == null ? null : Values.V.SpeciesByBlueprint(_species.blueprintPath);
+
+    private void Use(Species species)
+    {
+        _species = species;
+        _stat = -1;
+        _first = null;
+    }
+
+    private void Select(int stat) => _stat = stat;
+
+    private string Show(double value, bool percent) => percent ? Display.Percent2(value) : Display.Number(value, 4);
+
+    private StatEquation EquationOf(int stat)
+    {
+        var overrides = Overrides.Of(_species);
+        return new StatEquation(_species, stat, Library.Current.serverMultipliers, overrides[stat], overrides[Stats.StatsCount], Library.IsAsa && Preferences.Current.SwitchFoodTaming)
+        {
+            [StatFactor.TamingEffectiveness] = _origin == CreatureOrigin.Tamed ? _effectiveness / 100 : 1,
+            [StatFactor.Imprinting] = _origin == CreatureOrigin.Bred ? _imprinting / 100 : 0
+        };
+    }
+
+    private double Calculate(int stat) => EquationOf(stat).Value(_wild[stat], _mutated[stat], _dom[stat], IsTamed);
+
+    private StatMeasurement Current => new(_observed[_stat], _wild[_stat], _mutated[_stat], _dom[_stat], _effectiveness / 100, 0);
+
+    private Action<ServerMultipliers, double> ServerSetter(StatFactor factor)
+    {
+        var stat = _stat;
+        Action<ServerMultipliers, double> Set(int index) => (m, v) => m.statMultipliers[stat][index] = v;
+        return factor switch
+        {
+            StatFactor.ServerTamingAdd => Set(ServerMultipliers.IndexTamingAdd),
+            StatFactor.ServerTamingAffinity => Set(ServerMultipliers.IndexTamingMult),
+            StatFactor.ServerDomLevel => Set(ServerMultipliers.IndexLevelDom),
+            StatFactor.ServerWildLevel => Set(ServerMultipliers.IndexLevelWild),
+            StatFactor.ServerImprinting => (m, v) => m.BabyImprintingStatScaleMultiplier = v,
+            _ => null
+        };
+    }
+
+    private void Apply(string label, double value, Action<ServerMultipliers, double> set) => Change(L["{0} mudou para {1}", label, Display.Number(value, 4)], m => set(m, Math.Round(value, 4)));
+
+    private void Change(string text, Action<ServerMultipliers> change)
+    {
+        var before = Library.Current.serverMultipliers.Copy(true);
+        Library.UpdateServer(l => change(l.serverMultipliers));
+        Toaster.ShowUndo(text, L["Desfazer: mudar o servidor"], () =>
+        {
+            Library.UpdateServer(l => l.serverMultipliers = before);
+            return Task.CompletedTask;
+        });
+    }
+
+    private void SolveTaming()
+    {
+        if (EquationOf(_stat).SolveTaming(_first!.Value.value, Current) is not { } solution)
+        {
+            Toaster.ShowError(L["Estas medidas não bastam"], L["Use duas criaturas com eficácias bem diferentes e confira os níveis."]);
+            return;
+        }
+        var stat = _stat;
+        Change(L["Domar em {0}: soma {1}, afinidade {2}", Display.Stat(stat, _species), Display.Number(solution.add, 4), Display.Number(solution.affinity, 4)], m =>
+        {
+            m.statMultipliers[stat][ServerMultipliers.IndexTamingAdd] = Math.Round(solution.add, 4);
+            m.statMultipliers[stat][ServerMultipliers.IndexTamingMult] = Math.Round(solution.affinity, 4);
+        });
+    }
+
+    private async Task OpenAsync()
+    {
+        var paths = await Desktop.PickFilesAsync(L["Escolher uma criatura exportada"], false, new FileType(L["Criaturas exportadas"], "ini", "sav", "json"));
+        if (paths.Count == 0) return;
+        var draft = Import.Import(paths[0], Library.Current).Draft;
+        if (draft == null)
+        {
+            Toaster.ShowError(L["O arquivo não foi lido"], L["Escolha uma criatura exportada pelo jogo ou pelo mod Export Gun."]);
+            return;
+        }
+        Use(draft.Species);
+        _origin = draft.Origin;
+        for (var s = 0; s < Stats.StatsCount; s++)
+            (_wild[s], _mutated[s], _dom[s], _observed[s]) = (Math.Max(0, draft.Levels[s].Wild), draft.Levels[s].Mutated, Math.Max(0, draft.Levels[s].Dom), draft.Values[s]);
+        // the torpor has the levels of all other stats
+        if (draft.Outcome != null) _wild[Stats.Torpidity] = Math.Max(0, draft.Level - 1 - _dom.Sum());
+        _effectiveness = Math.Round(Math.Max(0, draft.TamingEffectiveness) * 100, 4);
+        _imprinting = Math.Round(draft.Imprinting * 100, 4);
+    }
+}

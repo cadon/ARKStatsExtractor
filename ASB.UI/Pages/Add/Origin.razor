@@ -1,0 +1,268 @@
+@page "/adicionar"
+
+<PageHead Title="@L["Adicionar criatura"]" Lead="@L["Escolha um arquivo exportado pelo jogo para ver os níveis na hora."]">
+    <Popover Id="import-more" IsMenu="true">
+        <Button><Icon Name="ellipsis" />@L["Outras formas"]</Button>
+        <ChildContent>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(Import.PasteAsync))"><Icon Name="clipboard-paste" />@L["Colar criatura copiada"]</button>
+            <a class="menu-item" href="adicionar/tela"><Icon Name="scan-text" />@L["Ler da tela do jogo"]</a>
+            <a class="menu-item" href="configuracoes/importacao"><Icon Name="server" />@L["Receber do jogo ao vivo"]</a>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(Import.ImportTableAsync))"><Icon Name="columns-3" />@L["Importar tabela (.tsv)"]</button>
+            <button type="button" class="menu-item" @onclick="@(() => FromMenuAsync(Import.ImportSavegameAsync))"><Icon Name="save" />@L["Importar savegame do Evolved"]</button>
+            <a class="menu-item" href="configuracoes/importacao#savegames"><Icon Name="server" />@L["Baixar savegame de um servidor"]</a>
+        </ChildContent>
+    </Popover>
+    <button type="button" class="btn btn-primary" @onclick="EnterValuesAsync"><Icon Name="keyboard" />@L["Digitar valores"]</button>
+</PageHead>
+<FlowLayout Step="0" IsFlush="true">
+    <Aside>
+        @if (Flow.InProgress)
+        {
+            <Summary>
+                <AlertBox Tone="warn">@L["Ainda não foi salva na biblioteca."]</AlertBox>
+                <a class="btn btn-primary btn-full" href="@Flow.Path.TrimStart('/')">@L["Continuar"]</a>
+            </Summary>
+        }
+        else
+        {
+            <div>
+                <h2 class="subtitle">@L["Como exportar"]</h2>
+                <p class="muted">@L["No jogo, abra o inventário da criatura e escolha “Export”. O arquivo aparece na lista."]</p>
+            </div>
+            <div class="divider"></div>
+            <div class="stack-md">
+                <div>
+                    <h2 class="strong">@L["Não está na lista?"]</h2>
+                    <p class="muted">@L["Abra um arquivo de outra pasta ou solte os arquivos nesta janela."]</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-full" @onclick="Import.PickAsync"><Icon Name="file-up" />@L["Escolher arquivos"]</button>
+            </div>
+        }
+    </Aside>
+    <ChildContent>
+        @if (Receiver.Received.Count > 0)
+        {
+            <div class="card-line"><h2 class="subtitle">@L["Recebidas do jogo"]</h2></div>
+            <ul class="items">
+                @foreach (var draft in Receiver.Received)
+                {
+                    <li @key="draft">
+                        <CreatureIcon Sex="@draft.Sex" Species="draft.Species" Colors="draft.Colors" />
+                        <div class="grow"><p class="strong any">@draft.Name</p><p class="muted">@draft.Species.DescriptiveName, @L["nível {0}", draft.Level]</p></div>
+                        <div class="row row-tight">
+                            <button type="button" class="btn btn-outline" aria-label="@L["Ver níveis de {0}", draft.Name]" @onclick="() => Receiver.OpenAsync(draft)">@L["Ver níveis"]</button>
+                            <button type="button" class="btn btn-ghost btn-icon" aria-label="@L["Dispensar {0}", draft.Name]" title="@L["Dispensar"]" @onclick="() => Receiver.Dismiss(draft)"><Icon Name="x" /></button>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <div class="divider"></div>
+        }
+        @if (_files.Length == 0)
+        {
+            <div class="empty">
+                <h2>@(Folder.Exists ? L["Nenhuma criatura exportada ainda"] : L["A pasta de exportação não foi encontrada"])</h2>
+                <p>@(Folder.Exists ? L["Exporte uma criatura no jogo. Ela aparece aqui sozinha."] : L["Escolha a pasta onde o jogo salva as criaturas ou digite os valores."])</p>
+                @if (!Folder.Exists)
+                {
+                    <button type="button" class="btn btn-outline" @onclick="Actions.ChooseExportFolderAsync"><Icon Name="folder-open" />@L["Escolher a pasta"]</button>
+                }
+            </div>
+        }
+        else
+        {
+            var unknown = _files.Count(f => f.Species == null);
+            if (unknown > 0)
+            {
+                <div class="card-line"><AlertBox Tone="warn">@L.Count(unknown, "{0} criatura é de uma espécie nova no jogo ou de um mod que não está ativado.", "{0} criaturas são de espécies novas no jogo ou de mods que não estão ativados.") <a class="link" href="configuracoes/mods">@L["Baixar valores novos ou ativar mods"]</a></AlertBox></div>
+            }
+            <div class="card-line row row-between select-bar">
+                <Check Id="select-all" Label="@SelectAllLabel" Value="IsAllSelected" ValueChanged="SelectAll" />
+                @if (_selected.Count > 0)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="ImportSelected"><Icon Name="list-checks" />@L.Count(_selected.Count, "Importar {0} selecionada", "Importar {0} selecionadas")</button>
+                }
+                <span role="status" class="sr-only">@(_selected.Count > 0 ? L.Count(_selected.Count, "{0} selecionada", "{0} selecionadas") : null)</span>
+            </div>
+            <div class="box">
+                <table class="table">
+                    <caption class="sr-only">@L["Arquivos exportados recentemente"]</caption>
+                    <thead>
+                        <tr>
+                            <th class="check-cell"><span class="sr-only">@L["Selecionar"]</span></th>
+                            @SortHeader(FileOrder.Name, L["Criatura"])
+                            @SortHeader(FileOrder.Level, L["Nível"], "end cell-lg")
+                            @SortHeader(FileOrder.Date, L["Exportado"], "cell-xl")
+                            @SortHeader(FileOrder.Situation, L["Situação"], "cell-md")
+                            <th><span class="sr-only">@L["Abrir"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var file in _files.Take(_max))
+                        {
+                            var selected = _selected.Contains(file.Path);
+                            <tr class="row-link" @key="file.Path" data-selected="@(selected ? "" : null)">
+                                <td class="check-cell">
+                                    <label><input type="checkbox" checked="@selected" disabled="@(file.Path == Flow.FilePath)" aria-label="@L["Selecionar {0}", NameOf(file)]" @onchange="e => Select(file, (bool)e.Value!)" /></label>
+                                </td>
+                                <td>
+                                    <div class="creature-cell">
+                                        <CreatureIcon Sex="@file.Sex" Species="file.Species" Colors="file.Colors" />
+                                        <div>
+                                            <button type="button" class="row-button" @onclick="() => Import.OpenAsync(file.Path)"><span class="sr-only">@L["Importar"] </span>@NameOf(file)</button>
+                                            <p class="muted">@(file.Species?.DescriptiveName ?? L["Espécie desconhecida"]), @Display.Sex(file.Sex).ToLower(L.Culture)<span class="note-lg">, @L["nível {0}", file.Level]</span></p>
+                                            <div class="note-md">@Situation(file)</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="end cell-lg">@Display.Number(file.Level)</td>
+                                <td class="muted cell-xl">@Display.Date(file.Date)</td>
+                                <td class="cell-md">@Situation(file)</td>
+                                <td class="icon-cell"><Icon Name="chevron-right" Large="true" Class="muted" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_files.Length > _max)
+            {
+                <div class="card-foot row row-between">
+                    <span class="muted">@L["{0} de {1} arquivos", _max, _files.Length]</span>
+                    <button type="button" class="btn btn-ghost" @onclick="() => _max += PageSize * 2">@L["Mostrar mais"]</button>
+                </div>
+            }
+        }
+    </ChildContent>
+</FlowLayout>
+
+@code {
+    private const int PageSize = 20;
+
+    private enum FileOrder { Situation, Name, Level, Date }
+
+    private readonly HashSet<string> _selected = [];
+    private ExportedFile[] _files = [];
+    private HashSet<Guid> _saved = [];
+    private int _max = PageSize;
+    private FileOrder _order = FileOrder.Situation;
+    private bool _reversed;
+
+    [Inject] private AddFlow Flow { get; set; }
+    [Inject] private ImportActions Import { get; set; }
+    [Inject] private ExportGunReceiver Receiver { get; set; }
+    [Inject] private LibraryActions Actions { get; set; }
+    [Inject] private ExportFolder Folder { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Folder.Changed += OnFolderChanged;
+        Load();
+    }
+
+    protected override void OnChange() => Load();
+
+    private void Load()
+    {
+        _saved = Library.Creatures.Select(c => c.guid).ToHashSet();
+        _files = Sorted(Folder.Files(int.MaxValue, out _)).ToArray();
+        _selected.IntersectWith(_files.Where(f => f.Path != Flow.FilePath).Select(f => f.Path));
+    }
+
+    /// <summary>
+    /// With the same value the last exported files are first, like the folder returns them.
+    /// </summary>
+    private IEnumerable<ExportedFile> Sorted(IEnumerable<ExportedFile> files)
+    {
+        return _order switch
+        {
+            FileOrder.Name => By(NameOf, StringComparer.CurrentCultureIgnoreCase),
+            FileOrder.Level => By(f => -f.Level),
+            FileOrder.Date => By(f => -f.Date.Ticks),
+            _ => By(IsSaved)
+        };
+
+        IEnumerable<ExportedFile> By<T>(Func<ExportedFile, T> key, IComparer<T> comparer = null) => _reversed ? files.OrderByDescending(key, comparer) : files.OrderBy(key, comparer);
+    }
+
+    private RenderFragment SortHeader(FileOrder order, string label, string css = null) =>
+        @<th scope="col" class="@css" aria-sort="@(_order != order ? null : IsDescending ? "descending" : "ascending")">
+            <button type="button" class="sort" @onclick="() => SortBy(order)">@label@if (_order == order) { <Icon Name="@(IsDescending ? "arrow-down" : "arrow-up")" /> }</button>
+        </th>;
+
+    /// <summary>The highest level and the last date are first if the order is not reversed.</summary>
+    private bool IsDescending => _order is FileOrder.Level or FileOrder.Date != _reversed;
+
+    private void SortBy(FileOrder order)
+    {
+        (_order, _reversed) = (order, _order == order && !_reversed);
+        _files = Sorted(_files.OrderByDescending(f => f.Date)).ToArray();
+    }
+
+    /// <summary>
+    /// What "select all" selects: the new files, or all if none is new.
+    /// </summary>
+    private ExportedFile[] Selectable
+    {
+        get
+        {
+            var files = _files.Where(f => f.Path != Flow.FilePath).ToArray();
+            var isNew = files.Where(f => !IsSaved(f)).ToArray();
+            return isNew.Length > 0 ? isNew : files;
+        }
+    }
+
+    private bool IsAllSelected => Selectable is { Length: > 0 } files && files.All(f => _selected.Contains(f.Path));
+
+    private string SelectAllLabel => Selectable is var files && files.Any(f => !IsSaved(f)) ? L["Selecionar todas as novas ({0})", files.Length] : L["Selecionar todas ({0})", files.Length];
+
+    private void SelectAll(bool select)
+    {
+        _selected.Clear();
+        if (select) _selected.UnionWith(Selectable.Select(f => f.Path));
+    }
+
+    private void Select(ExportedFile file, bool select)
+    {
+        if (select) _selected.Add(file.Path);
+        else _selected.Remove(file.Path);
+    }
+
+    private async Task ImportSelected()
+    {
+        Import.ConfirmAndAddAll(_files.Where(f => _selected.Contains(f.Path)).Select(f => f.Path).ToArray(), _selected.Clear);
+        // the button is removed
+        if (_selected.Count == 0) await Browser.FocusAsync("#select-all", "main h1");
+    }
+
+    private void OnFolderChanged() => _ = InvokeAsync(() =>
+    {
+        Load();
+        StateHasChanged();
+    });
+
+    private static string NameOf(ExportedFile file) => string.IsNullOrWhiteSpace(file.Name) ? file.Species?.DescriptiveName ?? Path.GetFileNameWithoutExtension(file.Path) : file.Name;
+
+    private bool IsSaved(ExportedFile file) => _saved.Contains(file.Guid);
+
+    private RenderFragment Situation(ExportedFile file) => file.Path == Flow.FilePath
+        ? @<Tag Tone="warn" Icon="pencil">@L["Em andamento"]</Tag>
+        : IsSaved(file)
+            ? @<Tag Tone="quiet" Icon="circle-check">@L["Já salva"]</Tag>
+            : @<Tag Icon="file-up">@L["Nova"]</Tag>;
+
+    private Task EnterValuesAsync() => State.GuardAsync(() =>
+    {
+        Flow.Discard();
+        State.Go("/adicionar/dados");
+        return Task.CompletedTask;
+    });
+
+    private async Task FromMenuAsync(Func<Task> action)
+    {
+        await Browser.HidePopoverAsync("import-more");
+        await action();
+    }
+
+    protected override void Dispose(bool disposing) => Folder.Changed -= OnFolderChanged;
+}

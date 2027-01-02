@@ -1,0 +1,132 @@
+@{
+    var found = _text.Length == 0 ? _mods : _mods.Where(m => TitleOf(m).Contains(_text, StringComparison.CurrentCultureIgnoreCase) || m.Mod.Id == _text).ToArray();
+    var changed = _isAsa != Library.IsAsa || !_chosen.SetEquals(_initial);
+    var toDownload = _mods.Where(m => _chosen.Contains(m.Mod.Id) && !m.LocallyAvailable).ToArray();
+}
+<div class="card card-pad stack-md">
+    <h2 class="subtitle">@L["Valores do jogo"]</h2>
+    <p>@L["Versão {0}. Quando o ARK muda uma espécie, os valores novos ficam disponíveis na internet.", GameData.Version(Library.IsAsa)]</p>
+    <div class="row">
+        <button type="button" class="btn btn-outline" aria-disabled="@(_busy ? "true" : null)" @onclick="UpdateAsync"><Icon Name="refresh-cw" />@(_busy ? L["Baixando…"] : L["Baixar valores novos"])</button>
+        <span class="muted">@L["Do projeto Obelisk, no GitHub. Nada é enviado."]</span>
+    </div>
+</div>
+<div class="card card-pad checks">
+    <Check Id="cheat" Label="@L["Começar os comandos com “cheat”"]" Hint="@L["Necessário nos servidores. Em um jogador, o comando também funciona sem."]" Value="Preferences.Current.CommandsWithCheat" ValueChanged="v => Preferences.Update(p => p.CommandsWithCheat = v)" />
+    <Check Id="food" Label="@L["Corrigir a ordem dos valores de comida"]" Hint="@L["Algumas espécies do Ascended têm esses valores trocados no jogo. Desligue se os níveis de comida não forem encontrados."]" Value="Preferences.Current.SwitchFoodTaming" ValueChanged="SwitchFood" />
+</div>
+<div class="card">
+    <div class="card-pad stack">
+        <Choice Id="game" Label="@L["Jogo desta biblioteca"]" Options="Games" Value="_isAsa" ValueChanged="@((bool v) => SetGame(v))" />
+        <TextField Id="mod-search" Label="@L["Buscar mod"]" Value="@_text" ValueChanged="v => _text = v?.Trim() ?? string.Empty" />
+        <p class="muted" role="status">@L.Count(_chosen.Count, "{0} mod escolhido", "{0} mods escolhidos")@(toDownload.Length > 0 ? ", " + L.Count(toDownload.Length, "{0} será baixado", "{0} serão baixados") : null)</p>
+        @if (changed)
+        {
+            <div class="row"><button type="button" class="btn btn-primary" aria-disabled="@(_busy ? "true" : null)" @onclick="ApplyAsync">@(_busy ? L["Baixando…"] : L["Usar este jogo e mods"])</button><button type="button" class="btn btn-ghost" @onclick="Reset">@L["Cancelar"]</button></div>
+        }
+    </div>
+    @if (found.Length == 0)
+    {
+        <div class="empty"><p>@L["Nenhum mod encontrado."]</p></div>
+    }
+    <ul class="items mod-list">
+        @foreach (var m in found.OrderByDescending(m => _initial.Contains(m.Mod.Id)))
+        {
+            <li @key="m.Mod.Id">
+                <Check Id="@("mod-" + m.Mod.Id)" Label="@TitleOf(m)" Hint="@(string.IsNullOrEmpty(m.Mod.Author) ? null : L["por {0}", m.Mod.Author])" Value="_chosen.Contains(m.Mod.Id)" ValueChanged="v => { if (v) _chosen.Add(m.Mod.Id); else _chosen.Remove(m.Mod.Id); }" />
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    private ModInfo[] _mods;
+    private HashSet<string> _chosen;
+    private HashSet<string> _initial;
+    private bool _isAsa;
+    private bool _busy;
+    private string _text = string.Empty;
+
+    [Inject] private GameData GameData { get; set; }
+    [Inject] private GameDataUpdateService Updates { get; set; }
+
+    private static readonly Option<bool>[] Games = [new(true, "Survival Ascended"), new(false, "Survival Evolved")];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Reset();
+    }
+
+    private void Reset()
+    {
+        _isAsa = Library.IsAsa;
+        _chosen = Library.Current.modIDs.Where(id => id != Ark.Asa).ToHashSet();
+        _initial = _chosen.ToHashSet();
+        LoadMods();
+    }
+
+    private void SwitchFood(bool on)
+    {
+        Preferences.Update(p => p.SwitchFoodTaming = on);
+        Library.UpdateServer(_ => { });
+    }
+
+    private static string TitleOf(ModInfo m) => string.IsNullOrEmpty(m.Mod.Title) ? string.IsNullOrEmpty(m.Mod.Tag) ? m.Mod.Id : m.Mod.Tag : m.Mod.Title;
+
+    private void LoadMods() => _mods = GameData.AvailableMods.Where(m => m.Mod.IsAsa == _isAsa).ToArray();
+
+    private void SetGame(bool isAsa)
+    {
+        _isAsa = isAsa;
+        LoadMods();
+        // mods are only for one of the games
+        _chosen.IntersectWith(_mods.Select(m => m.Mod.Id));
+    }
+
+    // a creature in progress uses the values of before
+    private Task UpdateAsync() => State.GuardAsync(() => RunAsync(async () =>
+    {
+        var files = await Updates.UpdateAsync();
+        Reset();
+        if (files == 0) Toaster.Show(L["Você já tem os valores mais novos"]);
+        else Toaster.Show(L["Valores do jogo atualizados"], L["Versão {0}", GameData.Version(_isAsa)]);
+    }));
+
+    private Task ApplyAsync() => State.GuardAsync(() => RunAsync(async () =>
+    {
+        await Updates.DownloadModsAsync(_mods.Where(m => _chosen.Contains(m.Mod.Id) && !m.LocallyAvailable));
+        var before = (game: Library.Current.Game, mods: Library.Current.modIDs.ToArray());
+        Library.UpdateGame(_isAsa ? Ark.Asa : Ark.Ase, _chosen);
+        Reset();
+        Toaster.ShowUndo(L["Jogo e mods atualizados"], L["Desfazer: mudar jogo e mods"], () =>
+        {
+            Library.UpdateGame(before.game, before.mods);
+            return Task.CompletedTask;
+        });
+    }));
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        catch (GameDataUpdateException ex)
+        {
+            Toaster.ShowError(L["O download não foi concluído"], ex.Problem switch
+            {
+                GameDataUpdateProblem.NoConnection => L["Verifique a conexão com a internet e tente de novo."],
+                GameDataUpdateProblem.NewFormat => L["Os valores novos precisam de uma versão mais nova deste aplicativo."],
+                GameDataUpdateProblem.NoWriteAccess => L["A pasta do aplicativo não permite gravação. Mova o aplicativo para outra pasta."],
+                _ => L["O arquivo recebido não é válido. Os valores anteriores foram mantidos."]
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
